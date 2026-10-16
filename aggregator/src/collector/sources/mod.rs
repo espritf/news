@@ -9,9 +9,18 @@ use diesel::prelude::*;
 use serde::Deserialize;
 
 #[derive(Deserialize, Debug)]
+pub struct Config {
+    #[serde(flatten)]
+    kind: Kind,
+    /// Substrings stripped from item titles before saving (e.g. "(ВИДЕО)")
+    #[serde(default)]
+    title_remove: Vec<String>,
+}
+
+#[derive(Deserialize, Debug)]
 #[serde(tag = "type", rename_all = "lowercase")]
 #[allow(clippy::large_enum_variant)]
-pub enum Config {
+enum Kind {
     Rss(rss::Config),
     Html(html::Config),
 }
@@ -39,8 +48,19 @@ pub struct Data {
 }
 
 pub fn fetch(config: &Config) -> Result<Data> {
-    match config {
-        Config::Rss(s) => rss::fetch(s),
-        Config::Html(s) => html::fetch(s),
+    let mut data = match &config.kind {
+        Kind::Rss(s) => rss::fetch(s)?,
+        Kind::Html(s) => html::fetch(s)?,
+    };
+    for item in &mut data.items {
+        item.title = clean_title(&item.title, &config.title_remove);
     }
+    Ok(data)
+}
+
+fn clean_title(title: &str, remove: &[String]) -> String {
+    let title = remove
+        .iter()
+        .fold(title.to_string(), |title, pattern| title.replace(pattern.as_str(), ""));
+    title.trim().to_string()
 }

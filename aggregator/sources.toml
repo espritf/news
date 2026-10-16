@@ -3,15 +3,18 @@ type = "rss"
 name = "Newsmaker"
 language = "ru"
 url = "https://newsmaker.md/feed/"
+title_remove = ["(ВИДЕО)"]
 
 [[sources]]
 type = "rss"
 name = "Newsmaker"
 language = "ro"
 url = "https://newsmaker.md/ro/feed/"
+title_remove = ["(VIDEO)"]
 
 [[sources]]
 type = "rss"
 name = "Moldpress"
 language = "ro"
 url = "https://www.moldpres.md/config/rss.php?lang=rom"
+title_remove = ["FOTO", "VIDEO", "//"]
