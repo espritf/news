@@ -64,11 +64,14 @@ impl EmbeddingWorker {
         let result = self.embed(&job).await;
         let duration = started.elapsed();
 
-        let event = match result {
+        match result {
             Ok(chunks) => {
                 let chunk_count = chunks.len();
                 self.jobs.complete(job.news_id, chunks).await?;
-                event(&job, "completed", duration, chunk_count, None)
+                // Statistics are best-effort: never let them block embedding.
+                if let Err(e) = self.events.embedding(event(&job, duration, chunk_count)).await {
+                    tracing::warn!("Failed to record embedding event: {:?}", e);
+                }
             }
             Err(e) => {
                 let retry_in = backoff(job.attempts);
@@ -79,15 +82,8 @@ impl EmbeddingWorker {
                     retry_in,
                     e
                 );
-                let error = format!("{:#}", e);
-                self.jobs.fail(job.news_id, error.clone(), retry_in).await?;
-                event(&job, "failed", duration, 0, Some(error))
+                self.jobs.fail(job.news_id, format!("{:#}", e), retry_in).await?;
             }
-        };
-
-        // Statistics are best-effort: never let them block embedding.
-        if let Err(e) = self.events.embedding(event).await {
-            tracing::warn!("Failed to record embedding event: {:?}", e);
         }
 
         Ok(true)
@@ -107,21 +103,15 @@ impl EmbeddingWorker {
     }
 }
 
-fn event(
-    job: &EmbeddingJob,
-    kind: &str,
-    duration: Duration,
-    chunk_count: usize,
-    error: Option<String>,
-) -> EmbeddingEvent {
+fn event(job: &EmbeddingJob, duration: Duration, chunk_count: usize) -> EmbeddingEvent {
     EmbeddingEvent {
-        kind: kind.to_string(),
+        kind: "completed".to_string(),
         news_id: job.news_id,
         attempts: job.attempts,
         duration_ms: duration.as_millis() as u32,
         chunk_count: chunk_count as u32,
         content_chars: job.content.chars().count() as u32,
-        error,
+        error: None,
     }
 }
 
@@ -188,7 +178,8 @@ mod tests {
                     && e.content_chars == 13
                     && e.error.is_none()
             })
-            .return_once(|_| Ok(()));
+            // A failure to record the event must not fail the job.
+            .return_once(|_| Err(anyhow::anyhow!("clickhouse down")));
 
         let worker = EmbeddingWorker::new(Arc::new(jobs), Arc::new(vp), Arc::new(events), 7);
 
@@ -208,15 +199,8 @@ mod tests {
         vp.expect_vector()
             .return_once(|_| Err(anyhow::anyhow!("ollama down")));
 
-        // A failure to record the event must not fail the job.
         let mut events = MockEventSink::new();
-        events.expect_embedding()
-            .withf(|e| {
-                e.kind == "failed"
-                    && e.chunk_count == 0
-                    && e.error.as_deref() == Some("ollama down")
-            })
-            .return_once(|_| Err(anyhow::anyhow!("clickhouse down")));
+        events.expect_embedding().never();
 
         let worker = EmbeddingWorker::new(Arc::new(jobs), Arc::new(vp), Arc::new(events), 7);
 
