@@ -1,5 +1,5 @@
 use crate::schema::{items, transformations};
-use crate::transformer::Kind;
+use crate::error::IsRequired;
 use anyhow::Result;
 use chrono::NaiveDateTime;
 use diesel::prelude::*;
@@ -15,33 +15,36 @@ pub struct News {
     pub_date: NaiveDateTime,
 }
 
-type Item = (i32, String, String, String, NaiveDateTime);
+type Item = (i32, String, String, Option<String>, NaiveDateTime);
 
 fn not_published(conn: &mut SqliteConnection) -> QueryResult<Vec<Item>> {
-    transformations::table
-        .inner_join(items::table)
-        .filter(transformations::kind.eq(Kind::Translation))
+    items::table
+        .filter(items::transformed_at.is_not_null())
         .filter(items::published_id.is_null())
-        .select((items::id, items::link, transformations::title, transformations::content, items::pub_date))
+        .select((items::id, items::link, items::title, items::content, items::pub_date))
         .load(conn)
 }
 
-fn summary(conn: &mut SqliteConnection, item_id: i32) -> QueryResult<Option<String>> {
+// output of the last applied pipeline step
+fn last_transformation(conn: &mut SqliteConnection, item_id: i32) -> QueryResult<Option<(String, String)>> {
     transformations::table
         .filter(transformations::item_id.eq(item_id))
-        .filter(transformations::kind.eq(Kind::Summarization))
-        .select(transformations::content)
+        .order(transformations::id.desc())
+        .select((transformations::title, transformations::content))
         .first(conn)
         .optional()
 }
 
-// grab all translated unpublished news and publish them, prefer the summary if there is one
+// grab all transformed unpublished news and publish the last transformation, or the original if all steps were skipped
 pub fn publish(conn: &mut SqliteConnection) -> Result<()> {
 
     let items = not_published(conn)?;
 
     for (id, link, title, content, pub_date) in items {
-        let content = summary(conn, id)?.unwrap_or(content);
+        let (title, content) = match last_transformation(conn, id)? {
+            Some(transformed) => transformed,
+            None => (title, content.required("item content")?),
+        };
 
         let publication = News {
             sources: vec![link],

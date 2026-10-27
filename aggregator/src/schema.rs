@@ -21,6 +21,7 @@ diesel::table! {
         pub_date -> Timestamp,
         published_id -> Nullable<Integer>,
         content -> Nullable<Text>,
+        transformed_at -> Nullable<Timestamp>,
     }
 }
 
