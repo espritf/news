@@ -10,8 +10,9 @@ aggregator/
 ├── diesel.toml           # Diesel CLI config (schema output path, migrations dir)
 ├── devenv.nix            # devenv shell: rust toolchain, sqlite, diesel-cli, ollama process
 ├── devenv.lock           # Locked devenv/nix inputs
-├── Makefile              # DB/task shortcuts (create/clean/drop/show, create-translator)
+├── Makefile              # DB/task shortcuts (create/clean/drop/show, create-translator, create-summarizer)
 ├── Modelfile             # Ollama model definition for the translator (gemma-based, EN-only output)
+├── Modelfile.summarizer  # Ollama model definition for the summarizer (gemma4, max 150 words)
 ├── .env                  # Local environment vars (DATABASE_URL, API endpoint/token, ...)
 ├── .nvim.lua             # Neovim project-local config
 ├── migrations/           # Diesel SQL migrations for the sqlite schema
@@ -22,9 +23,11 @@ aggregator/
     ├── main.rs           # CLI entrypoint (clap): `fetch`, `transform` and `publish` subcommands, loads sources.toml
     ├── schema.rs          # Diesel-generated schema (channels, items tables) — do not hand-edit
     ├── error.rs           # `IsRequired` helper trait: Option -> Result with a descriptive error
-    ├── translator.rs      # Translates text to English by calling a local Ollama /api/generate endpoint
-    ├── transformer.rs     # `transform` subcommand: stores translations of unpublished items in `transformations`
-    ├── publisher.rs       # Publishes translated items from `transformations`, POSTs to NEWS_API_ENDPOINT
+    ├── ollama.rs          # Calls a model on the local Ollama /api/generate endpoint
+    ├── translator.rs      # Translates text to English with the translator model
+    ├── summarizer.rs      # Summarizes text with the summarizer model
+    ├── transformer.rs     # `transform` subcommand: stores translations (and summaries of texts > 300 words) in `transformations`
+    ├── publisher.rs       # Publishes translated items (summary if present) from `transformations`, POSTs to NEWS_API_ENDPOINT
     └── collector/
         ├── mod.rs         # Orchestrates fetch-per-source + upsert channels/items into sqlite
         ├── content.rs     # Downloads an article page and extracts readable body text

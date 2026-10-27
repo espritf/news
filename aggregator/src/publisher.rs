@@ -26,12 +26,22 @@ fn not_published(conn: &mut SqliteConnection) -> QueryResult<Vec<Item>> {
         .load(conn)
 }
 
-// grab all translated unpublished news and publish them
+fn summary(conn: &mut SqliteConnection, item_id: i32) -> QueryResult<Option<String>> {
+    transformations::table
+        .filter(transformations::item_id.eq(item_id))
+        .filter(transformations::kind.eq(Kind::Summarization))
+        .select(transformations::content)
+        .first(conn)
+        .optional()
+}
+
+// grab all translated unpublished news and publish them, prefer the summary if there is one
 pub fn publish(conn: &mut SqliteConnection) -> Result<()> {
 
     let items = not_published(conn)?;
 
     for (id, link, title, content, pub_date) in items {
+        let content = summary(conn, id)?.unwrap_or(content);
 
         let publication = News {
             sources: vec![link],

@@ -1,6 +1,8 @@
 pub mod schema;
 pub mod collector;
+pub mod ollama;
 pub mod translator;
+pub mod summarizer;
 pub mod transformer;
 pub mod publisher;
 pub mod error;
@@ -23,7 +25,7 @@ struct Cli {
 enum Commands {
     /// Fetch data from all sources
     Fetch,
-    /// Translate fetched news
+    /// Translate fetched news and summarize long ones
     Transform,
     /// Publish translated news
     Publish,
