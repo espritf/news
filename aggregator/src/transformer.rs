@@ -2,14 +2,31 @@ use crate::schema::{channels, items, transformations};
 use crate::translator;
 use anyhow::Result;
 use diesel::prelude::*;
+use diesel::expression::AsExpression;
+use diesel::serialize::{self, IsNull, Output, ToSql};
+use diesel::sql_types::Text;
+use diesel::sqlite::Sqlite;
 
-pub const TRANSLATION: &str = "translation";
+#[derive(Debug, Clone, Copy, AsExpression)]
+#[diesel(sql_type = Text)]
+pub enum Kind {
+    Translation,
+}
+
+impl ToSql<Text, Sqlite> for Kind {
+    fn to_sql<'b>(&'b self, out: &mut Output<'b, '_, Sqlite>) -> serialize::Result {
+        out.set_value(match self {
+            Kind::Translation => "translation",
+        });
+        Ok(IsNull::No)
+    }
+}
 
 #[derive(Insertable)]
 #[diesel(table_name = transformations)]
 struct Transformation {
     item_id: i32,
-    kind: &'static str,
+    kind: Kind,
     title: String,
     content: String,
 }
@@ -18,7 +35,7 @@ type Item = (i32, String, Option<String>, String);
 
 fn not_translated(conn: &mut SqliteConnection) -> QueryResult<Vec<Item>> {
     let translated = transformations::table
-        .filter(transformations::kind.eq(TRANSLATION))
+        .filter(transformations::kind.eq(Kind::Translation))
         .select(transformations::item_id);
 
     items::table
@@ -45,7 +62,7 @@ pub fn transform(conn: &mut SqliteConnection) -> Result<()> {
         };
 
         diesel::insert_into(transformations::table)
-            .values(Transformation { item_id: id, kind: TRANSLATION, title, content })
+            .values(Transformation { item_id: id, kind: Kind::Translation, title, content })
             .execute(conn)?;
     }
 

@@ -1,5 +1,5 @@
 use crate::schema::{items, transformations};
-use crate::transformer::TRANSLATION;
+use crate::transformer::Kind;
 use anyhow::Result;
 use chrono::NaiveDateTime;
 use diesel::prelude::*;
@@ -20,7 +20,7 @@ type Item = (i32, String, String, String, NaiveDateTime);
 fn not_published(conn: &mut SqliteConnection) -> QueryResult<Vec<Item>> {
     transformations::table
         .inner_join(items::table)
-        .filter(transformations::kind.eq(TRANSLATION))
+        .filter(transformations::kind.eq(Kind::Translation))
         .filter(items::published_id.is_null())
         .select((items::id, items::link, transformations::title, transformations::content, items::pub_date))
         .load(conn)
