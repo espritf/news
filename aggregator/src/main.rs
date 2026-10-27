@@ -1,6 +1,7 @@
 pub mod schema;
 pub mod collector;
 pub mod translator;
+pub mod transformer;
 pub mod publisher;
 pub mod error;
 
@@ -22,6 +23,8 @@ struct Cli {
 enum Commands {
     /// Fetch data from all sources
     Fetch,
+    /// Translate fetched news
+    Transform,
     /// Publish translated news
     Publish,
 }
@@ -51,6 +54,10 @@ fn main() -> Result<()> {
             let config: Config = toml::from_str(sources_toml.as_str())
                 .context("Failed to parse sources.toml")?;
             collector::collect(conn, config.sources)?;
+        },
+        Commands::Transform => {
+            tracing::info!("Start transform task");
+            transformer::transform(conn)?;
         },
         Commands::Publish => {
             tracing::info!("Start publish task");

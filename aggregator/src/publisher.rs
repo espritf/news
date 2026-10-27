@@ -1,9 +1,9 @@
-use crate::schema::{channels, items};
+use crate::schema::{items, transformations};
+use crate::transformer::TRANSLATION;
 use anyhow::Result;
 use chrono::NaiveDateTime;
 use diesel::prelude::*;
 use serde::Serialize;
-use crate::translator;
 use serde_json;
 use serde_json::Value;
 
@@ -15,33 +15,23 @@ pub struct News {
     pub_date: NaiveDateTime,
 }
 
-type Item = (i32, String, String, Option<String>, NaiveDateTime, String);
+type Item = (i32, String, String, String, NaiveDateTime);
 
 fn not_published(conn: &mut SqliteConnection) -> QueryResult<Vec<Item>> {
-    items::table
-        .inner_join(channels::table)
+    transformations::table
+        .inner_join(items::table)
+        .filter(transformations::kind.eq(TRANSLATION))
         .filter(items::published_id.is_null())
-        .select((items::id, items::link, items::title, items::content, items::pub_date, channels::language))
+        .select((items::id, items::link, transformations::title, transformations::content, items::pub_date))
         .load(conn)
 }
 
-// grab all unpublished news, translate them and publish
+// grab all translated unpublished news and publish them
 pub fn publish(conn: &mut SqliteConnection) -> Result<()> {
 
     let items = not_published(conn)?;
 
-    for (id, link, title, content, pub_date, lang) in items {
-
-        let content = content.ok_or_else(|| anyhow::anyhow!("Item {} has no content", id))?;
-
-        let (title, content) = if lang == "en" {
-            tracing::info!("Skip translation for {}", title);
-            (title, content)
-        } else {
-            let title = translator::translate(&title)?;
-            let content = translator::translate(&content)?;
-            (title, content)
-        };
+    for (id, link, title, content, pub_date) in items {
 
         let publication = News {
             sources: vec![link],

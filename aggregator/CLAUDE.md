@@ -16,13 +16,15 @@ aggregator/
 ├── .nvim.lua             # Neovim project-local config
 ├── migrations/           # Diesel SQL migrations for the sqlite schema
 │   ├── 2023-12-11-100421_create_news/     # Initial channels/items tables
-│   └── 2026-09-03-191157-0000_add_content_to_items/  # Adds items.content column
+│   ├── 2026-09-03-191157-0000_add_content_to_items/  # Adds items.content column
+│   └── 2026-10-27-142422-0000_create_transformations/  # Per-item transformation results (translation, ...)
 └── src/
-    ├── main.rs           # CLI entrypoint (clap): `fetch` and `publish` subcommands, loads sources.toml
+    ├── main.rs           # CLI entrypoint (clap): `fetch`, `transform` and `publish` subcommands, loads sources.toml
     ├── schema.rs          # Diesel-generated schema (channels, items tables) — do not hand-edit
     ├── error.rs           # `IsRequired` helper trait: Option -> Result with a descriptive error
     ├── translator.rs      # Translates text to English by calling a local Ollama /api/generate endpoint
-    ├── publisher.rs       # Publishes unpublished items: translates if needed, POSTs to NEWS_API_ENDPOINT
+    ├── transformer.rs     # `transform` subcommand: stores translations of unpublished items in `transformations`
+    ├── publisher.rs       # Publishes translated items from `transformations`, POSTs to NEWS_API_ENDPOINT
     └── collector/
         ├── mod.rs         # Orchestrates fetch-per-source + upsert channels/items into sqlite
         ├── content.rs     # Downloads an article page and extracts readable body text
