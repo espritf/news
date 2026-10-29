@@ -1,5 +1,4 @@
 use crate::schema::{items, summaries, translations};
-use crate::error::IsRequired;
 use anyhow::Result;
 use chrono::NaiveDateTime;
 use diesel::prelude::*;
@@ -15,7 +14,7 @@ pub struct News {
     pub_date: NaiveDateTime,
 }
 
-type Item = (i32, String, String, Option<String>, NaiveDateTime, Option<String>, Option<String>, Option<String>);
+type Item = (i32, String, String, String, NaiveDateTime, Option<String>, Option<String>, Option<String>);
 
 // items with their stored step results
 fn not_published(conn: &mut SqliteConnection) -> QueryResult<Vec<Item>> {
@@ -44,7 +43,7 @@ pub fn publish(conn: &mut SqliteConnection) -> Result<()> {
 
     for (id, link, title, content, pub_date, translated_title, translated_content, summary) in items {
         let title = translated_title.unwrap_or(title);
-        let content = summary.or(translated_content).or(content).required("item content")?;
+        let content = summary.or(translated_content).unwrap_or(content);
 
         let publication = News {
             sources: vec![link],

@@ -48,7 +48,7 @@ fn not_transformed(conn: &mut SqliteConnection) -> QueryResult<Vec<Doc>> {
         .filter(items::transformed_at.is_null())
         .filter(items::content.is_not_null())
         .select((
-            (items::id, items::title, items::content.assume_not_null(), channels::language),
+            (items::id, items::title, items::content, channels::language),
             (translations::title, translations::content, translations::lang).nullable(),
         ))
         .load(conn)?;
