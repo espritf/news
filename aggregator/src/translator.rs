@@ -22,9 +22,9 @@ fn translate(text: &str) -> Result<String> {
 }
 
 // replace doc title and content with the stored translation, return false if there is none
-pub fn restore(conn: &mut SqliteConnection, item_id: i32, doc: &mut Doc) -> QueryResult<bool> {
+pub fn restore(conn: &mut SqliteConnection, doc: &mut Doc) -> QueryResult<bool> {
     let Some((title, content)) = translations::table
-        .find(item_id)
+        .find(doc.id)
         .select((translations::title, translations::content))
         .first(conn)
         .optional()?
@@ -36,12 +36,12 @@ pub fn restore(conn: &mut SqliteConnection, item_id: i32, doc: &mut Doc) -> Quer
     Ok(true)
 }
 
-pub fn store(conn: &mut SqliteConnection, item_id: i32, title: &str, content: &str) -> QueryResult<usize> {
+pub fn store(conn: &mut SqliteConnection, doc: &Doc) -> QueryResult<usize> {
     diesel::insert_into(translations::table)
         .values((
-            translations::item_id.eq(item_id),
-            translations::title.eq(title),
-            translations::content.eq(content),
+            translations::item_id.eq(doc.id),
+            translations::title.eq(&doc.title),
+            translations::content.eq(&doc.content),
         ))
         .execute(conn)
 }

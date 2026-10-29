@@ -24,9 +24,9 @@ fn summarize(text: &str) -> Result<String> {
 }
 
 // replace doc content with the stored summary, return false if there is none
-pub fn restore(conn: &mut SqliteConnection, item_id: i32, doc: &mut Doc) -> QueryResult<bool> {
+pub fn restore(conn: &mut SqliteConnection, doc: &mut Doc) -> QueryResult<bool> {
     let Some(content) = summaries::table
-        .find(item_id)
+        .find(doc.id)
         .select(summaries::content)
         .first(conn)
         .optional()?
@@ -37,8 +37,8 @@ pub fn restore(conn: &mut SqliteConnection, item_id: i32, doc: &mut Doc) -> Quer
     Ok(true)
 }
 
-pub fn store(conn: &mut SqliteConnection, item_id: i32, content: &str) -> QueryResult<usize> {
+pub fn store(conn: &mut SqliteConnection, doc: &Doc) -> QueryResult<usize> {
     diesel::insert_into(summaries::table)
-        .values((summaries::item_id.eq(item_id), summaries::content.eq(content)))
+        .values((summaries::item_id.eq(doc.id), summaries::content.eq(&doc.content)))
         .execute(conn)
 }
