@@ -9,59 +9,37 @@ pub enum Kind {
     Summarization,
 }
 
-// content longer than this is summarized
-const SUMMARIZE_WORDS: usize = 300;
-
 // order matters: each step receives the output of the previous one
 const PIPELINE: [Kind; 2] = [Kind::Translation, Kind::Summarization];
 
-struct Doc {
-    title: String,
-    content: String,
+pub struct Doc {
+    pub title: String,
+    pub content: String,
     // language of the source item, steps do not change it
-    lang: String,
+    pub lang: String,
 }
 
 impl Kind {
     fn applies(self, doc: &Doc) -> bool {
         match self {
-            Kind::Translation => doc.lang != "en",
-            Kind::Summarization => doc.content.split_whitespace().count() > SUMMARIZE_WORDS,
+            Kind::Translation => translator::applies(doc),
+            Kind::Summarization => summarizer::applies(doc),
         }
     }
 
     fn apply(self, doc: Doc) -> Result<Doc> {
-        Ok(match self {
-            Kind::Translation => Doc {
-                title: translator::translate(&doc.title)?,
-                content: translator::translate(&doc.content)?,
-                ..doc
-            },
-            Kind::Summarization => Doc {
-                content: summarizer::summarize(&doc.content)?,
-                ..doc
-            },
-        })
+        match self {
+            Kind::Translation => translator::apply(doc),
+            Kind::Summarization => summarizer::apply(doc),
+        }
     }
 
     // replace doc fields with the stored step result, return false if there is none
     fn restore(self, conn: &mut SqliteConnection, item_id: i32, doc: &mut Doc) -> QueryResult<bool> {
         match self {
-            Kind::Translation => {
-                let Some((title, content)) = translator::find(conn, item_id)? else {
-                    return Ok(false);
-                };
-                doc.title = title;
-                doc.content = content;
-            }
-            Kind::Summarization => {
-                let Some(content) = summarizer::find(conn, item_id)? else {
-                    return Ok(false);
-                };
-                doc.content = content;
-            }
+            Kind::Translation => translator::restore(conn, item_id, doc),
+            Kind::Summarization => summarizer::restore(conn, item_id, doc),
         }
-        Ok(true)
     }
 
     fn store(self, conn: &mut SqliteConnection, item_id: i32, doc: &Doc) -> QueryResult<usize> {

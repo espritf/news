@@ -1,20 +1,39 @@
 use crate::ollama;
 use crate::schema::translations;
+use crate::transformer::Doc;
 use anyhow::Result;
 use diesel::prelude::*;
 
-pub fn translate(text: &str) -> Result<String> {
+pub fn applies(doc: &Doc) -> bool {
+    doc.lang != "en"
+}
+
+pub fn apply(doc: Doc) -> Result<Doc> {
+    Ok(Doc {
+        title: translate(&doc.title)?,
+        content: translate(&doc.content)?,
+        ..doc
+    })
+}
+
+fn translate(text: &str) -> Result<String> {
     let model = std::env::var("OLLAMA_TRANSLATOR_MODEL").unwrap_or_else(|_| "translator".to_owned());
     ollama::generate(&model, text)
 }
 
-// stored (title, content) translation of the item
-pub fn find(conn: &mut SqliteConnection, item_id: i32) -> QueryResult<Option<(String, String)>> {
-    translations::table
+// replace doc title and content with the stored translation, return false if there is none
+pub fn restore(conn: &mut SqliteConnection, item_id: i32, doc: &mut Doc) -> QueryResult<bool> {
+    let Some((title, content)) = translations::table
         .find(item_id)
         .select((translations::title, translations::content))
         .first(conn)
-        .optional()
+        .optional()?
+    else {
+        return Ok(false);
+    };
+    doc.title = title;
+    doc.content = content;
+    Ok(true)
 }
 
 pub fn store(conn: &mut SqliteConnection, item_id: i32, title: &str, content: &str) -> QueryResult<usize> {
