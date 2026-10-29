@@ -7,15 +7,13 @@ use diesel::prelude::*;
 // content longer than this is summarized
 const MIN_WORDS: usize = 300;
 
-pub fn applies(doc: &Doc) -> bool {
-    doc.content.split_whitespace().count() > MIN_WORDS
-}
-
-pub fn apply(doc: Doc) -> Result<Doc> {
-    Ok(Doc {
-        content: summarize(&doc.content)?,
-        ..doc
-    })
+// summarize doc content, return false if content is short
+pub fn apply(doc: &mut Doc) -> Result<bool> {
+    if doc.content.split_whitespace().count() <= MIN_WORDS {
+        return Ok(false);
+    }
+    doc.content = summarize(&doc.content)?;
+    Ok(true)
 }
 
 fn summarize(text: &str) -> Result<String> {

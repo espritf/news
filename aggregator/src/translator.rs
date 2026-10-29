@@ -4,16 +4,15 @@ use crate::transformer::Doc;
 use anyhow::Result;
 use diesel::prelude::*;
 
-pub fn applies(doc: &Doc) -> bool {
-    doc.lang != "en"
-}
-
-pub fn apply(doc: Doc) -> Result<Doc> {
-    Ok(Doc {
-        title: translate(&doc.title)?,
-        content: translate(&doc.content)?,
-        ..doc
-    })
+// translate doc title and content, return false if doc is in English
+pub fn apply(doc: &mut Doc) -> Result<bool> {
+    if doc.lang == "en" {
+        return Ok(false);
+    }
+    let title = translate(&doc.title)?;
+    doc.content = translate(&doc.content)?;
+    doc.title = title;
+    Ok(true)
 }
 
 fn translate(text: &str) -> Result<String> {

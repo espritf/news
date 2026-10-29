@@ -23,14 +23,8 @@ pub struct Doc {
 }
 
 impl Kind {
-    fn applies(self, doc: &Doc) -> bool {
-        match self {
-            Kind::Translation => translator::applies(doc),
-            Kind::Summarization => summarizer::applies(doc),
-        }
-    }
-
-    fn apply(self, doc: Doc) -> Result<Doc> {
+    // transform doc in place, return false if the step does not apply
+    fn apply(self, doc: &mut Doc) -> Result<bool> {
         match self {
             Kind::Translation => translator::apply(doc),
             Kind::Summarization => summarizer::apply(doc),
@@ -73,12 +67,11 @@ pub fn transform(conn: &mut SqliteConnection) -> Result<()> {
                 tracing::info!("Reuse {:?} for {}", kind, doc.title);
                 continue;
             }
-            if !kind.applies(&doc) {
+            if !kind.apply(&mut doc)? {
                 tracing::info!("Skip {:?} for {}", kind, doc.title);
                 continue;
             }
             tracing::info!("{:?} for {}", kind, doc.title);
-            doc = kind.apply(doc)?;
             kind.store(conn, &doc)?;
         }
 
