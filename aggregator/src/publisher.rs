@@ -1,4 +1,4 @@
-use crate::schema::{items, transformations};
+use crate::schema::{items, summaries, translations};
 use crate::error::IsRequired;
 use anyhow::Result;
 use chrono::NaiveDateTime;
@@ -15,36 +15,36 @@ pub struct News {
     pub_date: NaiveDateTime,
 }
 
-type Item = (i32, String, String, Option<String>, NaiveDateTime);
+type Item = (i32, String, String, Option<String>, NaiveDateTime, Option<String>, Option<String>, Option<String>);
 
+// items with their stored step results
 fn not_published(conn: &mut SqliteConnection) -> QueryResult<Vec<Item>> {
     items::table
+        .left_join(translations::table)
+        .left_join(summaries::table)
         .filter(items::transformed_at.is_not_null())
         .filter(items::published_id.is_null())
-        .select((items::id, items::link, items::title, items::content, items::pub_date))
+        .select((
+            items::id,
+            items::link,
+            items::title,
+            items::content,
+            items::pub_date,
+            translations::title.nullable(),
+            translations::content.nullable(),
+            summaries::content.nullable(),
+        ))
         .load(conn)
 }
 
-// output of the last applied pipeline step
-fn last_transformation(conn: &mut SqliteConnection, item_id: i32) -> QueryResult<Option<(String, String)>> {
-    transformations::table
-        .filter(transformations::item_id.eq(item_id))
-        .order(transformations::id.desc())
-        .select((transformations::title, transformations::content))
-        .first(conn)
-        .optional()
-}
-
-// grab all transformed unpublished news and publish the last transformation, or the original if all steps were skipped
+// grab all transformed unpublished news and publish the output of the last applied step, or the original if all steps were skipped
 pub fn publish(conn: &mut SqliteConnection) -> Result<()> {
 
     let items = not_published(conn)?;
 
-    for (id, link, title, content, pub_date) in items {
-        let (title, content) = match last_transformation(conn, id)? {
-            Some(transformed) => transformed,
-            None => (title, content.required("item content")?),
-        };
+    for (id, link, title, content, pub_date, translated_title, translated_content, summary) in items {
+        let title = translated_title.unwrap_or(title);
+        let content = summary.or(translated_content).or(content).required("item content")?;
 
         let publication = News {
             sources: vec![link],

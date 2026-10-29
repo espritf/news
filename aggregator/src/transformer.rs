@@ -1,36 +1,12 @@
-use crate::schema::{channels, items, transformations};
+use crate::schema::{channels, items};
 use crate::{summarizer, translator};
 use anyhow::Result;
 use diesel::prelude::*;
-use diesel::expression::AsExpression;
-use diesel::serialize::{self, IsNull, Output, ToSql};
-use diesel::sql_types::Text;
-use diesel::sqlite::Sqlite;
 
-#[derive(Debug, Clone, Copy, AsExpression)]
-#[diesel(sql_type = Text)]
+#[derive(Debug, Clone, Copy)]
 pub enum Kind {
     Translation,
     Summarization,
-}
-
-impl ToSql<Text, Sqlite> for Kind {
-    fn to_sql<'b>(&'b self, out: &mut Output<'b, '_, Sqlite>) -> serialize::Result {
-        out.set_value(match self {
-            Kind::Translation => "translation",
-            Kind::Summarization => "summarization",
-        });
-        Ok(IsNull::No)
-    }
-}
-
-#[derive(Insertable)]
-#[diesel(table_name = transformations)]
-struct Transformation {
-    item_id: i32,
-    kind: Kind,
-    title: String,
-    content: String,
 }
 
 // content longer than this is summarized
@@ -67,15 +43,33 @@ impl Kind {
             },
         })
     }
-}
 
-fn stored(conn: &mut SqliteConnection, item_id: i32, kind: Kind) -> QueryResult<Option<(String, String)>> {
-    transformations::table
-        .filter(transformations::item_id.eq(item_id))
-        .filter(transformations::kind.eq(kind))
-        .select((transformations::title, transformations::content))
-        .first(conn)
-        .optional()
+    // replace doc fields with the stored step result, return false if there is none
+    fn restore(self, conn: &mut SqliteConnection, item_id: i32, doc: &mut Doc) -> QueryResult<bool> {
+        match self {
+            Kind::Translation => {
+                let Some((title, content)) = translator::find(conn, item_id)? else {
+                    return Ok(false);
+                };
+                doc.title = title;
+                doc.content = content;
+            }
+            Kind::Summarization => {
+                let Some(content) = summarizer::find(conn, item_id)? else {
+                    return Ok(false);
+                };
+                doc.content = content;
+            }
+        }
+        Ok(true)
+    }
+
+    fn store(self, conn: &mut SqliteConnection, item_id: i32, doc: &Doc) -> QueryResult<usize> {
+        match self {
+            Kind::Translation => translator::store(conn, item_id, &doc.title, &doc.content),
+            Kind::Summarization => summarizer::store(conn, item_id, &doc.content),
+        }
+    }
 }
 
 type Item = (i32, String, Option<String>, String);
@@ -100,9 +94,8 @@ pub fn transform(conn: &mut SqliteConnection) -> Result<()> {
 
         let mut doc = Doc { title, content, lang };
         for kind in PIPELINE {
-            if let Some((title, content)) = stored(conn, id, kind)? {
-                tracing::info!("Reuse {:?} for {}", kind, title);
-                doc = Doc { title, content, ..doc };
+            if kind.restore(conn, id, &mut doc)? {
+                tracing::info!("Reuse {:?} for {}", kind, doc.title);
                 continue;
             }
             if !kind.applies(&doc) {
@@ -111,9 +104,7 @@ pub fn transform(conn: &mut SqliteConnection) -> Result<()> {
             }
             tracing::info!("{:?} for {}", kind, doc.title);
             doc = kind.apply(doc)?;
-            diesel::insert_into(transformations::table)
-                .values(&Transformation { item_id: id, kind, title: doc.title.clone(), content: doc.content.clone() })
-                .execute(conn)?;
+            kind.store(conn, id, &doc)?;
         }
 
         diesel::update(items::table.find(id))

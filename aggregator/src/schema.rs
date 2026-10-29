@@ -26,10 +26,16 @@ diesel::table! {
 }
 
 diesel::table! {
-    transformations (id) {
-        id -> Integer,
+    summaries (item_id) {
         item_id -> Integer,
-        kind -> Text,
+        content -> Text,
+        created_at -> Timestamp,
+    }
+}
+
+diesel::table! {
+    translations (item_id) {
+        item_id -> Integer,
         title -> Text,
         content -> Text,
         created_at -> Timestamp,
@@ -37,6 +43,7 @@ diesel::table! {
 }
 
 diesel::joinable!(items -> channels (channel_id));
-diesel::joinable!(transformations -> items (item_id));
+diesel::joinable!(summaries -> items (item_id));
+diesel::joinable!(translations -> items (item_id));
 
-diesel::allow_tables_to_appear_in_same_query!(channels, items, transformations,);
+diesel::allow_tables_to_appear_in_same_query!(channels, items, summaries, translations,);

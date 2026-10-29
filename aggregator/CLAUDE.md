@@ -19,7 +19,8 @@ aggregator/
 │   ├── 2023-12-11-100421_create_news/     # Initial channels/items tables
 │   ├── 2026-09-03-191157-0000_add_content_to_items/  # Adds items.content column
 │   ├── 2026-10-27-142422-0000_create_transformations/  # Per-item transformation results (translation, ...)
-│   └── 2026-10-27-190419-0000_add_transformed_at_to_items/  # Marks items that went through the pipeline
+│   ├── 2026-10-27-190419-0000_add_transformed_at_to_items/  # Marks items that went through the pipeline
+│   └── 2026-10-29-180000-0000_split_transformations/  # One table for each step: translations, summaries (no title)
 └── src/
     ├── main.rs           # CLI entrypoint (clap): `fetch`, `transform` and `publish` subcommands, loads sources.toml
     ├── schema.rs          # Diesel-generated schema (channels, items tables) — do not hand-edit
@@ -27,8 +28,8 @@ aggregator/
     ├── ollama.rs          # Calls a model on the local Ollama /api/generate endpoint
     ├── translator.rs      # Translates text to English with the translator model
     ├── summarizer.rs      # Summarizes text with the summarizer model
-    ├── transformer.rs     # `transform` subcommand: runs a pipeline of conditional steps (translate, summarize), stores each applied step in `transformations`
-    ├── publisher.rs       # Publishes transformed items (last applied step, or the original), POSTs to NEWS_API_ENDPOINT
+    ├── transformer.rs     # `transform` subcommand: runs a pipeline of conditional steps (translate, summarize), stores each applied step in its own table (`translations`, `summaries`)
+    ├── publisher.rs       # Publishes transformed items (summary, else translation, else the original), POSTs to NEWS_API_ENDPOINT
     └── collector/
         ├── mod.rs         # Orchestrates fetch-per-source + upsert channels/items into sqlite
         ├── content.rs     # Downloads an article page and extracts readable body text
