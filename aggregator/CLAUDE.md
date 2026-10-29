@@ -20,7 +20,8 @@ aggregator/
 │   ├── 2026-09-03-191157-0000_add_content_to_items/  # Adds items.content column
 │   ├── 2026-10-27-142422-0000_create_transformations/  # Per-item transformation results (translation, ...)
 │   ├── 2026-10-27-190419-0000_add_transformed_at_to_items/  # Marks items that went through the pipeline
-│   └── 2026-10-29-180000-0000_split_transformations/  # One table for each step: translations, summaries (no title)
+│   ├── 2026-10-29-180000-0000_split_transformations/  # One table for each step: translations, summaries (no title)
+│   └── 2026-10-29-200000-0000_add_lang_to_translations/  # Stores the target language of each translation
 └── src/
     ├── main.rs           # CLI entrypoint (clap): `fetch`, `transform` and `publish` subcommands, loads sources.toml
     ├── schema.rs          # Diesel-generated schema (channels, items tables) — do not hand-edit
