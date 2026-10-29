@@ -23,9 +23,10 @@ in
   # the same postgres package the service below runs.
   env.PQ_LIB_DIR = "${postgresql.lib}/lib";
 
-  # Load .env into the shell so tools started from it (e.g. sqls in nvim) see
-  # DATABASE_URL.
+  # Load .env and .env.local into the shell so tools started from it (e.g. sqls
+  # in nvim) see DATABASE_URL. Values in .env.local override values in .env.
   dotenv.enable = true;
+  dotenv.filename = [ ".env" ".env.local" ];
 
   languages.rust = {
     enable = true;
