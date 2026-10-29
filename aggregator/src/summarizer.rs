@@ -21,20 +21,6 @@ fn summarize(text: &str) -> Result<String> {
     ollama::generate(&model, text)
 }
 
-// replace doc content with the stored summary, return false if there is none
-pub fn restore(conn: &mut SqliteConnection, doc: &mut Doc) -> QueryResult<bool> {
-    let Some(content) = summaries::table
-        .find(doc.id)
-        .select(summaries::content)
-        .first(conn)
-        .optional()?
-    else {
-        return Ok(false);
-    };
-    doc.content = content;
-    Ok(true)
-}
-
 pub fn store(conn: &mut SqliteConnection, doc: &Doc) -> QueryResult<usize> {
     diesel::insert_into(summaries::table)
         .values((summaries::item_id.eq(doc.id), summaries::content.eq(&doc.content)))

@@ -12,6 +12,7 @@ pub fn apply(doc: &mut Doc) -> Result<bool> {
     let title = translate(&doc.title)?;
     doc.content = translate(&doc.content)?;
     doc.title = title;
+    doc.lang = "en".to_owned();
     Ok(true)
 }
 
@@ -20,27 +21,13 @@ fn translate(text: &str) -> Result<String> {
     ollama::generate(&model, text)
 }
 
-// replace doc title and content with the stored translation, return false if there is none
-pub fn restore(conn: &mut SqliteConnection, doc: &mut Doc) -> QueryResult<bool> {
-    let Some((title, content)) = translations::table
-        .find(doc.id)
-        .select((translations::title, translations::content))
-        .first(conn)
-        .optional()?
-    else {
-        return Ok(false);
-    };
-    doc.title = title;
-    doc.content = content;
-    Ok(true)
-}
-
 pub fn store(conn: &mut SqliteConnection, doc: &Doc) -> QueryResult<usize> {
     diesel::insert_into(translations::table)
         .values((
             translations::item_id.eq(doc.id),
             translations::title.eq(&doc.title),
             translations::content.eq(&doc.content),
+            translations::lang.eq(&doc.lang),
         ))
         .execute(conn)
 }
