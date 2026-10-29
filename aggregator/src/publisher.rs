@@ -1,4 +1,5 @@
-use crate::schema::{items, summaries, translations};
+use crate::schema::items;
+use crate::transformer;
 use anyhow::Result;
 use chrono::NaiveDateTime;
 use diesel::prelude::*;
@@ -14,42 +15,16 @@ pub struct News {
     pub_date: NaiveDateTime,
 }
 
-type Item = (i32, String, String, String, NaiveDateTime, Option<String>, Option<String>, Option<String>);
-
-// items with their stored step results
-fn not_published(conn: &mut SqliteConnection) -> QueryResult<Vec<Item>> {
-    items::table
-        .left_join(translations::table)
-        .left_join(summaries::table)
-        .filter(items::transformed_at.is_not_null())
-        .filter(items::published_id.is_null())
-        .select((
-            items::id,
-            items::link,
-            items::title,
-            items::content,
-            items::pub_date,
-            translations::title.nullable(),
-            translations::content.nullable(),
-            summaries::content.nullable(),
-        ))
-        .load(conn)
-}
-
-// grab all transformed unpublished news and publish the output of the last applied step, or the original if all steps were skipped
+// grab all transformed unpublished news and publish their current state
 pub fn publish(conn: &mut SqliteConnection) -> Result<()> {
 
-    let items = not_published(conn)?;
-
-    for (id, link, title, content, pub_date, translated_title, translated_content, summary) in items {
-        let title = translated_title.unwrap_or(title);
-        let content = summary.or(translated_content).unwrap_or(content);
-
+    for doc in transformer::restore(conn, true)? {
+        let id = doc.id;
         let publication = News {
-            sources: vec![link],
-            title,
-            content,
-            pub_date,
+            sources: vec![doc.link],
+            title: doc.title,
+            content: doc.content,
+            pub_date: doc.pub_date,
         };
         
         let endpoint = std::env::var("NEWS_API_ENDPOINT")?;
