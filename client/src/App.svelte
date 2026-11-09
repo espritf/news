@@ -63,7 +63,6 @@
                             {#each item.sources as source}
                                 <a href="{source}" target="_blank">{new URL(source).host.split('.').reverse()[1]}</a>
                             {/each}
-                            <a href="{item.link}" target="_blank">{item.source}</a>
                             &middot; {new Date(item.pub_date).toUTCString()}
                         </small>
                     </footer>
