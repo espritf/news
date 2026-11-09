@@ -23,4 +23,7 @@ create-translator:
 create-summarizer:
 	ollama show summarizer >/dev/null 2>&1 || ollama create summarizer -f Modelfile.summarizer
 
-build: create create-translator create-summarizer
+create-embedder:
+	ollama show embeddinggemma >/dev/null 2>&1 || ollama pull embeddinggemma
+
+build: create create-translator create-summarizer create-embedder

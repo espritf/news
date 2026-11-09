@@ -11,6 +11,14 @@ diesel::table! {
 }
 
 diesel::table! {
+    embeddings (item_id) {
+        item_id -> Integer,
+        vector -> Binary,
+        created_at -> Timestamp,
+    }
+}
+
+diesel::table! {
     items (id) {
         id -> Integer,
         channel_id -> Integer,
@@ -43,8 +51,9 @@ diesel::table! {
     }
 }
 
+diesel::joinable!(embeddings -> items (item_id));
 diesel::joinable!(items -> channels (channel_id));
 diesel::joinable!(summaries -> items (item_id));
 diesel::joinable!(translations -> items (item_id));
 
-diesel::allow_tables_to_appear_in_same_query!(channels, items, summaries, translations,);
+diesel::allow_tables_to_appear_in_same_query!(channels, embeddings, items, summaries, translations,);

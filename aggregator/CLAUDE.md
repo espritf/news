@@ -10,7 +10,7 @@ aggregator/
 ├── diesel.toml           # Diesel CLI config (schema output path, migrations dir)
 ├── devenv.nix            # devenv shell: rust toolchain, sqlite, diesel-cli, ollama process
 ├── devenv.lock           # Locked devenv/nix inputs
-├── Makefile              # DB/task shortcuts (create/clean/drop/show, create-translator, create-summarizer)
+├── Makefile              # DB/task shortcuts (create/clean/drop/show, create-translator, create-summarizer, create-embedder)
 ├── Modelfile             # Ollama model definition for the translator (gemma-based, EN-only output)
 ├── Modelfile.summarizer  # Ollama model definition for the summarizer (gemma4, max 150 words)
 ├── .env                  # Local environment vars (DATABASE_URL, API endpoint/token, ...)
@@ -21,15 +21,17 @@ aggregator/
 │   ├── 2026-10-27-142422-0000_create_transformations/  # Per-item transformation results (translation, ...)
 │   ├── 2026-10-27-190419-0000_add_transformed_at_to_items/  # Marks items that went through the pipeline
 │   ├── 2026-10-29-180000-0000_split_transformations/  # One table for each step: translations, summaries (no title)
-│   └── 2026-10-29-200000-0000_add_lang_to_translations/  # Stores the target language of each translation
+│   ├── 2026-10-29-200000-0000_add_lang_to_translations/  # Stores the target language of each translation
+│   └── 2026-11-09-120000-0000_create_embeddings/  # Embedding vector of each item (f32 LE blob)
 └── src/
     ├── main.rs           # CLI entrypoint (clap): `fetch`, `transform` and `publish` subcommands, loads sources.toml
     ├── schema.rs          # Diesel-generated schema (channels, items tables) — do not hand-edit
     ├── error.rs           # `IsRequired` helper trait: Option -> Result with a descriptive error
-    ├── ollama.rs          # Calls a model on the local Ollama /api/generate endpoint
+    ├── ollama.rs          # Calls a model on the local Ollama /api/generate and /api/embed endpoints
     ├── translator.rs      # Translates text to English with the translator model
     ├── summarizer.rs      # Summarizes text with the summarizer model
-    ├── transformer.rs     # `transform` subcommand: runs a pipeline of conditional steps (translate, summarize), stores each applied step in its own table (`translations`, `summaries`)
+    ├── embedder.rs        # Embeds title + content (summary) with the embedder model (embeddinggemma)
+    ├── transformer.rs     # `transform` subcommand: runs a pipeline of conditional steps (translate, summarize, embed), stores each applied step in its own table (`translations`, `summaries`, `embeddings`)
     ├── publisher.rs       # Publishes transformed items (summary, else translation, else the original), POSTs to NEWS_API_ENDPOINT
     └── collector/
         ├── mod.rs         # Orchestrates fetch-per-source + upsert channels/items into sqlite

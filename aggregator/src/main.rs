@@ -3,6 +3,7 @@ pub mod collector;
 pub mod ollama;
 pub mod translator;
 pub mod summarizer;
+pub mod embedder;
 pub mod transformer;
 pub mod publisher;
 pub mod error;

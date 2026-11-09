@@ -1,5 +1,5 @@
-use crate::schema::{channels, items, summaries, translations};
-use crate::{summarizer, translator};
+use crate::schema::{channels, embeddings, items, summaries, translations};
+use crate::{embedder, summarizer, translator};
 use anyhow::Result;
 use chrono::NaiveDateTime;
 use diesel::prelude::*;
@@ -8,10 +8,11 @@ use diesel::prelude::*;
 pub enum Kind {
     Translation,
     Summarization,
+    Embedding,
 }
 
 // order matters: each step receives the output of the previous one
-const PIPELINE: [Kind; 2] = [Kind::Translation, Kind::Summarization];
+const PIPELINE: [Kind; 3] = [Kind::Translation, Kind::Summarization, Kind::Embedding];
 
 // field order matches the select in `restore`
 #[derive(Queryable)]
@@ -22,6 +23,8 @@ pub struct Doc {
     pub title: String,
     pub content: String,
     pub lang: String,
+    // f32 values as little-endian bytes
+    pub embedding: Option<Vec<u8>>,
 }
 
 impl Kind {
@@ -30,6 +33,7 @@ impl Kind {
         match self {
             Kind::Translation => translator::apply(doc),
             Kind::Summarization => summarizer::apply(doc),
+            Kind::Embedding => embedder::apply(doc),
         }
     }
 
@@ -37,6 +41,7 @@ impl Kind {
         match self {
             Kind::Translation => translator::store(conn, doc),
             Kind::Summarization => summarizer::store(conn, doc),
+            Kind::Embedding => embedder::store(conn, doc),
         }
     }
 }
@@ -48,10 +53,19 @@ pub fn restore(conn: &mut SqliteConnection, transformed: bool) -> QueryResult<Ve
         .inner_join(channels::table)
         .left_join(translations::table)
         .left_join(summaries::table)
+        .left_join(embeddings::table)
         .filter(items::published_id.is_null())
         .filter(items::transformed_at.is_not_null().eq(transformed))
         .select((
-            (items::id, items::link, items::pub_date, items::title, items::content, channels::language),
+            (
+                items::id,
+                items::link,
+                items::pub_date,
+                items::title,
+                items::content,
+                channels::language,
+                embeddings::vector.nullable(),
+            ),
             (translations::title, translations::content, translations::lang).nullable(),
             summaries::content.nullable(),
         ))
