@@ -1,5 +1,4 @@
 <script>
-    import Player from "./Player.svelte";
     import Logo from "./Logo.svelte";
 
     let base = import.meta.env.VITE_API_URL;
@@ -54,7 +53,6 @@
             {#each day.items as item}
                 <article>
                     <header>
-                        <Player text={item.content}/>
                         <details>
                             <summary>{item.title}</summary>
                             <p class="content">{item.content}</p>
