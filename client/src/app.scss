@@ -34,8 +34,13 @@ article {
       flex: 1;
       min-width: 0;
 
+      --pico-accordion-open-summary-color: var(--pico-primary);
+
       summary {
         position: relative;
+        font-size: 1.25em;
+        font-weight: 600;
+        line-height: 1.35;
         padding-right: 1.25em;
 
         &::after {

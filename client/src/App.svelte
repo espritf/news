@@ -53,7 +53,7 @@
             {#each day.items as item}
                 <article>
                     <header>
-                        <details>
+                        <details open>
                             <summary>{item.title}</summary>
                             <p class="content">{item.content}</p>
                         </details>
