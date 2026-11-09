@@ -1,0 +1,9 @@
+--- a/src/schema.rs
++++ b/src/schema.rs
+@@ -6,5 +6,5 @@
+     news (id) {
+         id -> Integer,
+-        sources -> Text,
++        sources -> Json,
+         title -> Text,
+         pub_date -> Timestamp,

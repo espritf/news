@@ -5,3 +5,6 @@
 .devenv*
 
 /migrations/.diesel_lock
+
+# sqlite
+/news.db*

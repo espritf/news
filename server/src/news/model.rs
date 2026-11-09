@@ -5,7 +5,7 @@ use serde::{Deserialize, Serialize};
 use utoipa::{IntoParams, ToSchema};
 
 #[allow(dead_code)]
-type Backend = diesel::pg::Pg;
+type Backend = diesel::sqlite::Sqlite;
 
 #[derive(Serialize, Queryable, Selectable, Debug, PartialEq, Insertable, ToSchema)]
 #[diesel(table_name = news)]

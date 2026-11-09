@@ -4,13 +4,13 @@ create:
 	diesel migration run --database-url=$(DATABASE_URL)
 
 clean:
-	psql -d $(POSTGRES_DB) -c "delete from news;"
+	sqlite3 $(DATABASE_URL) "delete from news;"
 
 drop:
-	PGPASSWORD=$(POSTGRES_PASSWORD) dropdb -h localhost -U $(POSTGRES_USER) $(POSTGRES_DB)
+	rm -f $(DATABASE_URL)
 
 redo:
 	diesel migration redo --database-url=$(DATABASE_URL)
 	
 show:
-	psql -d $(POSTGRES_DB) -c "select * from news;"
+	sqlite3 $(DATABASE_URL) "select * from news;"

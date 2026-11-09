@@ -6,6 +6,8 @@ file = "src/schema.rs"
 custom_type_derives = ["diesel::query_builder::QueryId"]
 import_types = ["diesel::sql_types::*"]
 generate_missing_sql_type_definitions = false
+# SQLite has no json column type: store sources as text, map it to Json
+patch_file = "src/schema.patch"
 
 [migrations_directory]
 dir = "migrations"
