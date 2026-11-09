@@ -1,5 +1,6 @@
 use anyhow::Result;
 use news::app::AppState;
+use news::audio;
 use news::news::handlers::{routes, ApiDoc};
 use news::news::repository::NewsRepositoryImpl;
 use news::pool::Pool;
@@ -28,9 +29,13 @@ async fn main() -> Result<()> {
 
     let token = env::var("NEWS_API_TOKEN")?;
 
+    let audio_dir = env::var("AUDIO_DIR")?;
+    std::fs::create_dir_all(&audio_dir)?;
+
     let app = routes(&token)
-        .layer(TraceLayer::new_for_http())
         .with_state(state)
+        .merge(audio::routes(&token, audio_dir.into()))
+        .layer(TraceLayer::new_for_http())
         .merge(SwaggerUi::new("/swagger-ui").url("/api-docs/openapi.json", ApiDoc::openapi()))
         .layer(cors);
 

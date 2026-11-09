@@ -1,7 +1,7 @@
 use crate::schema::{channels, embeddings, items, summaries, translations};
 use crate::{embedder, summarizer, translator};
 use anyhow::Result;
-use chrono::NaiveDateTime;
+use chrono::{Days, NaiveDate, NaiveDateTime, NaiveTime};
 use diesel::prelude::*;
 
 #[derive(Debug, Clone, Copy)]
@@ -46,16 +46,23 @@ impl Kind {
     }
 }
 
-// unpublished items in their current state: the original with the stored step results on top,
-// `transformed` selects items that went through the pipeline or items that did not
-pub fn restore(conn: &mut SqliteConnection, transformed: bool) -> QueryResult<Vec<Doc>> {
-    let rows: Vec<(Doc, Option<(String, String, String)>, Option<String>)> = items::table
+// which items `restore` loads
+pub enum Stage {
+    // unpublished items that did not go through the pipeline
+    Fetched,
+    // unpublished items that went through the pipeline
+    Transformed,
+    // published items with a pub_date on the given day
+    Published(NaiveDate),
+}
+
+// items of a stage in their current state: the original with the stored step results on top
+pub fn restore(conn: &mut SqliteConnection, stage: Stage) -> QueryResult<Vec<Doc>> {
+    let query = items::table
         .inner_join(channels::table)
         .left_join(translations::table)
         .left_join(summaries::table)
         .left_join(embeddings::table)
-        .filter(items::published_id.is_null())
-        .filter(items::transformed_at.is_not_null().eq(transformed))
         .select((
             (
                 items::id,
@@ -69,7 +76,24 @@ pub fn restore(conn: &mut SqliteConnection, transformed: bool) -> QueryResult<Ve
             (translations::title, translations::content, translations::lang).nullable(),
             summaries::content.nullable(),
         ))
-        .load(conn)?;
+        .into_boxed();
+    let query = match stage {
+        Stage::Fetched => query
+            .filter(items::published_id.is_null())
+            .filter(items::transformed_at.is_null()),
+        Stage::Transformed => query
+            .filter(items::published_id.is_null())
+            .filter(items::transformed_at.is_not_null()),
+        Stage::Published(date) => {
+            let start = date.and_time(NaiveTime::MIN);
+            query
+                .filter(items::published_id.is_not_null())
+                .filter(items::pub_date.ge(start))
+                .filter(items::pub_date.lt(start + Days::new(1)))
+                .order(items::pub_date)
+        }
+    };
+    let rows: Vec<(Doc, Option<(String, String, String)>, Option<String>)> = query.load(conn)?;
     Ok(rows
         .into_iter()
         .map(|(mut doc, translation, summary)| {
@@ -89,7 +113,7 @@ pub fn restore(conn: &mut SqliteConnection, transformed: bool) -> QueryResult<Ve
 // run the pipeline on all unpublished items that are not transformed yet,
 // skip steps that do not apply
 pub fn transform(conn: &mut SqliteConnection) -> Result<()> {
-    for mut doc in restore(conn, false)? {
+    for mut doc in restore(conn, Stage::Fetched)? {
         for kind in PIPELINE {
             if !kind.apply(&mut doc)? {
                 tracing::info!("Skip {:?} for {}", kind, doc.title);

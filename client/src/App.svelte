@@ -9,11 +9,12 @@
             const date = new Date(item.pub_date);
             const day = date.toDateString();
             if (!days[day]) {
-                days[day] = [];
+                // pub_date has no time zone, so its date part is the day of the news
+                days[day] = {name: day, date: item.pub_date.slice(0, 10), items: []};
             }
-            days[day].push(item);
+            days[day].items.push(item);
         });
-        return Object.entries(days).map(([name, items]) => ({name, items}));
+        return Object.values(days);
     }
 
     function dayLabel(day) {
@@ -29,6 +30,14 @@
         const data = await res.json();
         return groupByDay(data);
     }
+
+    // dates that have narrated news
+    async function getAudio() {
+        const res = await fetch(base + 'audio');
+        return res.ok ? await res.json() : [];
+    }
+
+    const audio = getAudio().catch(() => []);
 
     const data = getItems();
 
@@ -49,6 +58,12 @@
         {#each data as day }
         <section>
             <h2>{dayLabel(day.name)}</h2>
+
+            {#await audio then audio}
+                {#if audio.includes(day.date)}
+                    <audio controls preload="none" src="{base}audio/{day.date}" width="100%"></audio>
+                {/if}
+            {/await}
 
             {#each day.items as item}
                 <article>
@@ -82,5 +97,10 @@
         display: flex;
         align-items: center;
         gap: 0.35em;
+    }
+
+    audio {
+        width: 100%;
+        margin-bottom: var(--pico-spacing);
     }
 </style>

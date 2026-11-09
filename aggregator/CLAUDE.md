@@ -24,7 +24,7 @@ aggregator/
 │   ├── 2026-10-29-200000-0000_add_lang_to_translations/  # Stores the target language of each translation
 │   └── 2026-11-09-120000-0000_create_embeddings/  # Embedding vector of each item (f32 LE blob)
 └── src/
-    ├── main.rs           # CLI entrypoint (clap): `fetch`, `transform` and `publish` subcommands, loads sources.toml
+    ├── main.rs           # CLI entrypoint (clap): `fetch`, `transform`, `publish` and `narrate` subcommands, loads sources.toml
     ├── schema.rs          # Diesel-generated schema (channels, items tables) — do not hand-edit
     ├── error.rs           # `IsRequired` helper trait: Option -> Result with a descriptive error
     ├── ollama.rs          # Calls a model on the local Ollama /api/generate and /api/embed endpoints
@@ -33,6 +33,7 @@ aggregator/
     ├── embedder.rs        # Embeds title + content (summary) with the embedder model (embeddinggemma)
     ├── transformer.rs     # `transform` subcommand: runs a pipeline of conditional steps (translate, summarize, embed), stores each applied step in its own table (`translations`, `summaries`, `embeddings`)
     ├── publisher.rs       # Publishes transformed items (summary, else translation, else the original), POSTs to NEWS_API_ENDPOINT
+    ├── narrator.rs        # `narrate` subcommand: loads today's published news from sqlite, speaks each item with `read-md` into var/audio/<date>/, joins the parts with pauses (ffmpeg), PUTs the MP3 to NEWS_AUDIO_ENDPOINT/<date>
     └── collector/
         ├── mod.rs         # Orchestrates fetch-per-source + upsert channels/items into sqlite
         ├── content.rs     # Downloads an article page and extracts readable body text

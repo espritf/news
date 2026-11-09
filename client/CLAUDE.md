@@ -20,7 +20,7 @@ client/
 ├── README.md               # Stock create-vite Svelte template README
 └── src/
     ├── main.js             # App bootstrap: loads pico/fontawesome CSS + app.scss, mounts App
-    ├── App.svelte          # Root component: fetches /news, groups items by day, renders list
+    ├── App.svelte          # Root component: fetches /news and /audio, groups items by day, renders list with a player for each day
     ├── Logo.svelte         # Inline SVG brand logo (film-reel style mark)
     ├── app.scss            # Site styling on top of Pico CSS (fonts, card/article layout, round buttons)
     └── vite-env.d.ts        # Ambient type references for svelte/vite client types

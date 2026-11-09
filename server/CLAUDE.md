@@ -1,7 +1,8 @@
 # server
 
 Axum HTTP API (crate name `news`) backed by SQLite: stores news items (`POST /news`) and
-lists them by publish date (`GET /news`).
+lists them by publish date (`GET /news`). Stores narrated news as one MP3 for each day (`PUT /audio/<date>`)
+in AUDIO_DIR, lists the dates (`GET /audio`) and serves the files (`GET /audio/<date>`).
 
 ## Project tree
 
@@ -21,6 +22,7 @@ server/
     ├── lib.rs              # Library root
     ├── main.rs             # Axum server entrypoint: loads env, builds AppState, wires routes/CORS/Swagger
     ├── app.rs              # AppState + NewsRepository trait (automock)
+    ├── audio.rs            # Routes for the daily MP3 files in AUDIO_DIR: upload (auth), list, download (range requests)
     ├── pool.rs             # diesel-async deadpool SQLite connection pool
     ├── schema.rs           # Diesel-generated schema (news) — do not hand-edit
     ├── schema.patch        # Applied by diesel print-schema: maps news.sources to Json

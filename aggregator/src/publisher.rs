@@ -18,7 +18,7 @@ pub struct News {
 // grab all transformed unpublished news and publish their current state
 pub fn publish(conn: &mut SqliteConnection) -> Result<()> {
 
-    for doc in transformer::restore(conn, true)? {
+    for doc in transformer::restore(conn, transformer::Stage::Transformed)? {
         let id = doc.id;
         let publication = News {
             sources: vec![doc.link],

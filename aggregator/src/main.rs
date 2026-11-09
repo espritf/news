@@ -6,6 +6,7 @@ pub mod summarizer;
 pub mod embedder;
 pub mod transformer;
 pub mod publisher;
+pub mod narrator;
 pub mod error;
 
 use anyhow::{Context, Result};
@@ -30,6 +31,8 @@ enum Commands {
     Transform,
     /// Publish translated news
     Publish,
+    /// Speak today's published news and upload the audio
+    Narrate,
 }
 
 #[derive(Deserialize, Debug)]
@@ -65,6 +68,10 @@ fn main() -> Result<()> {
         Commands::Publish => {
             tracing::info!("Start publish task");
             publisher::publish(conn)?;
+        },
+        Commands::Narrate => {
+            tracing::info!("Start narrate task");
+            narrator::narrate(conn)?;
         }
     }
 
