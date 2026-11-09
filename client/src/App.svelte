@@ -25,29 +25,13 @@
         return day;
     }
 
-    function goupSearch(items) {
-        return [{name: "Search results", items: items}];
-    }
-
-    async function getItems(query) {
-        const url = base + 'news' + (query ? `?search=${query}` : '');
-
-        const res  = await fetch(url);
+    async function getItems() {
+        const res  = await fetch(base + 'news');
         const data = await res.json();
-
-        const grouped = (query ? goupSearch(data) : groupByDay(data));
-
-        return grouped;
+        return groupByDay(data);
     }
 
-    let query = $state(undefined);
-
-    const search = (e) => {
-        e.preventDefault();
-        query = e.target.query.value;
-    };
-
-    let data = $derived(getItems(query));
+    const data = getItems();
 
 </script>
 
@@ -56,10 +40,6 @@
         <h1 class="brand"><Logo/> News</h1>
         <p>Not every news story is worth reading.</p>
     </hgroup>
-    <form role="search" onsubmit={search}>
-        <input type="search" name="query" placeholder="Search news..."/>
-        <button type="submit">Search</button>
-    </form>
 </header>
 
 <main class="container">

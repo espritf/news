@@ -1,6 +1,6 @@
 # client
 
-Svelte + Vite frontend that fetches published news items from the `server` API, groups them by day (or by search query), and renders them as read/listen cards.
+Svelte + Vite frontend that fetches published news items from the `server` API, groups them by day, and renders them as read/listen cards.
 
 ## Project tree
 
@@ -20,7 +20,7 @@ client/
 ├── README.md               # Stock create-vite Svelte template README
 └── src/
     ├── main.js             # App bootstrap: loads pico/fontawesome CSS + app.scss, mounts App
-    ├── App.svelte          # Root component: fetches /news, groups items by day or search, renders list + search box
+    ├── App.svelte          # Root component: fetches /news, groups items by day, renders list
     ├── Player.svelte       # Play/pause button that reads an item's content aloud via SpeechSynthesis
     ├── Logo.svelte         # Inline SVG brand logo (film-reel style mark)
     ├── app.scss            # Site styling on top of Pico CSS (fonts, card/article layout, round buttons)
