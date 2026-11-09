@@ -1,7 +1,6 @@
-use crate::schema::{news, news_chunks};
+use crate::schema::news;
 use chrono::NaiveDateTime;
 use diesel::prelude::*;
-use pgvector::Vector;
 use serde::{Deserialize, Serialize};
 use utoipa::{IntoParams, ToSchema};
 
@@ -36,10 +35,6 @@ impl News {
             content,
         }
     }
-
-    pub fn id(&self) -> i32 {
-        self.id
-    }
 }
 
 #[derive(Deserialize, Debug, ToSchema)]
@@ -49,12 +44,6 @@ pub struct NewsInput {
     #[schema(value_type = Vec<String>)]
     sources: serde_json::Value,
     content: String,
-}
-
-impl NewsInput {
-    pub fn get_content(&self) -> &str {
-        &self.content
-    }
 }
 
 #[derive(Debug, PartialEq, Insertable)]
@@ -78,44 +67,8 @@ impl NewsData {
     }
 }
 
-/// A chunk of searchable text paired with its embedding, ready to be persisted once the
-/// parent `News` row (and its id) exists.
-pub struct ChunkInput {
-    pub chunk_index: i32,
-    pub chunk_text: String,
-    pub chunk_v: Vector,
-}
-
-#[derive(Debug, PartialEq, Insertable)]
-#[diesel(table_name = news_chunks)]
-#[diesel(check_for_backend(Backend))]
-pub struct NewsChunkData {
-    news_id: i32,
-    chunk_index: i32,
-    chunk_text: String,
-    chunk_v: Vector,
-}
-
-impl NewsChunkData {
-    pub fn new(news_id: i32, chunk: ChunkInput) -> Self {
-        Self {
-            news_id,
-            chunk_index: chunk.chunk_index,
-            chunk_text: chunk.chunk_text,
-            chunk_v: chunk.chunk_v,
-        }
-    }
-}
-
 #[derive(Deserialize, Debug, IntoParams)]
 pub struct QueryParams {
     /// Maximum number of results to return (defaults to 100).
     pub limit: Option<u8>,
-    /// Semantic search query; when present, results are ordered by embedding similarity.
-    pub search: Option<String>,
-}
-
-pub struct ListParams {
-    pub limit: u8,
-    pub search: Option<Vector>,
 }

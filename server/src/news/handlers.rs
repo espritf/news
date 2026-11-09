@@ -64,9 +64,7 @@ where
 
 /// List news
 ///
-/// Returns a paginated listing of news items ordered by publish date, or by semantic
-/// similarity to `search` (matched against chunked content embeddings) when that query
-/// param is provided.
+/// Returns news items ordered by publish date, newest first.
 #[utoipa::path(
     get,
     path = "/news",
@@ -85,17 +83,13 @@ pub async fn list(
 
     tracing::debug!("Query params: {:?}", params);
 
-    let news = state.lister().list(params).await?;
+    let news = state.repo.list(params.limit.unwrap_or(100)).await?;
     Ok(Json(news))
 }
 
 /// Publish news
 ///
-/// Stores the news item and returns immediately; an embedding job is queued in the same
-/// transaction and the `embedder` worker chunks and embeds the content via the configured
-/// Ollama model, so search results for a just-published item lag behind its availability in
-/// `GET /news`. Requires the `auth` header to match the
-/// configured API token.
+/// Stores the news item. Requires the `auth` header to match the configured API token.
 #[utoipa::path(
     post,
     path = "/news",
@@ -123,7 +117,6 @@ pub async fn publish(
 mod tests {
     use super::*;
     use crate::app::MockNewsRepository;
-    use crate::app::MockVectorProvider;
     use axum::body::Body;
     use axum::http::{header, Method, Request};
     use chrono::NaiveDateTime;
@@ -137,12 +130,8 @@ mod tests {
         let mut repo = MockNewsRepository::new();
         repo.expect_create().never();
 
-        let mut vp = MockVectorProvider::new();
-        vp.expect_vector().never();
-
         let repo = Arc::new(repo);
-        let model = Arc::new(vp);
-        let state = AppState { repo, model };
+        let state = AppState { repo };
         let token = "test".to_string();
 
         let app = routes(&token).with_state(state);
@@ -170,12 +159,8 @@ mod tests {
             ))
         });
 
-        let mut vp = MockVectorProvider::new();
-        vp.expect_vector().never();
-
         let repo = Arc::new(repo);
-        let model = Arc::new(vp);
-        let state = AppState { repo, model };
+        let state = AppState { repo };
         let token = "test".to_string();
 
         let app = routes(&token).with_state(state);

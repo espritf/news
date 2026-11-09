@@ -3,7 +3,6 @@ use news::app::AppState;
 use news::news::handlers::{routes, ApiDoc};
 use news::news::repository::NewsRepositoryImpl;
 use news::pool::Pool;
-use news::transfomer::ollama::Model;
 use std::env;
 use std::sync::Arc;
 use tower_http::cors::{Any, CorsLayer};
@@ -23,11 +22,7 @@ async fn main() -> Result<()> {
     let pool = Pool::new(uri)?;
     let repo = Arc::new(NewsRepositoryImpl::new(pool));
 
-    let model = &env::var("EMBEDDING_MODEL")?;
-    let ollama_url = &env::var("OLLAMA_URL")?;
-    let model = Arc::new(Model::new(model, ollama_url));
-
-    let state = AppState { repo, model };
+    let state = AppState { repo };
 
     let cors = CorsLayer::new().allow_origin(Any);
 

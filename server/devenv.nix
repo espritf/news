@@ -32,19 +32,6 @@ in
     enable = true;
   };
 
-  processes.ollama = {
-    exec = "${pkgs.ollama}/bin/ollama serve";
-    ready = {
-      http.get = {
-        port = 11434;
-        path = "/";
-      };
-      initial_delay = 1;
-      period = 2;
-      timeout = 60;
-    };
-  };
-
   services.postgres = {
     enable = true;
     package = postgresql;
@@ -61,16 +48,7 @@ in
     ];
   };
 
-  services.clickhouse = {
-    enable = true;
-    config = "";
-  };
-
   scripts.server.exec = ''
     cargo run
-  '';
-
-  scripts.embedder.exec = ''
-    cargo run --bin embedder
   '';
 }

@@ -3,9 +3,6 @@ use crate::news::model::{News, NewsData, NewsInput};
 use anyhow::Result;
 use std::sync::Arc;
 
-/// Publishes a news item: persists it together with a pending embedding job. Chunking and
-/// embedding happen later in the `embedder` worker, so slow embedding calls don't hold up the
-/// caller and failed embeddings are retried instead of lost.
 #[derive(Clone)]
 pub struct NewsPublisher {
     repo: Arc<dyn NewsRepository>,
