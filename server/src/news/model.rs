@@ -43,7 +43,7 @@ pub struct NewsInput {
     pub_date: NaiveDateTime,
     #[schema(value_type = Vec<String>)]
     sources: serde_json::Value,
-    content: String,
+    pub content: String,
 }
 
 #[derive(Debug, PartialEq, Insertable)]
@@ -56,14 +56,33 @@ pub struct NewsData {
     content: String,
 }
 
+#[derive(Debug, PartialEq)]
+pub enum NewsError {
+    EmptyContent,
+}
+
+impl std::fmt::Display for NewsError {
+    fn fmt(&self, f: &mut std::fmt::Formatter) -> std::fmt::Result {
+        match self {
+            Self::EmptyContent => write!(f, "Content must not be empty"),
+        }
+    }
+}
+
+impl std::error::Error for NewsError {}
+
 impl NewsData {
-    pub fn new(input: &NewsInput) -> Self {
-        Self {
+    pub fn new(input: &NewsInput) -> Result<Self, NewsError> {
+        if input.content.trim().is_empty() {
+            return Err(NewsError::EmptyContent);
+        }
+
+        Ok(Self {
             title: input.title.clone(),
             pub_date: input.pub_date,
             sources: input.sources.clone(),
             content: input.content.clone(),
-        }
+        })
     }
 }
 

@@ -1,4 +1,4 @@
-use super::model::{News, NewsInput, QueryParams};
+use super::model::{News, NewsError, NewsInput, QueryParams};
 use crate::app::AppState;
 use crate::news::security::auth;
 use anyhow::Result;
@@ -11,6 +11,7 @@ use axum::response::Response;
 use axum::routing::{get, post};
 use axum::Json;
 use axum::Router;
+use serde_json::json;
 use utoipa::openapi::security::{ApiKey, ApiKeyValue, SecurityScheme};
 use utoipa::{Modify, OpenApi};
 
@@ -47,6 +48,11 @@ pub struct AppError(anyhow::Error);
 // tell axum how to convert our error type into a Response
 impl IntoResponse for AppError {
     fn into_response(self) -> Response {
+        if let Some(err) = self.0.downcast_ref::<NewsError>() {
+            let body = Json(json!({ "error": err.to_string() }));
+            return (StatusCode::UNPROCESSABLE_ENTITY, body).into_response();
+        }
+
         tracing::error!("Error occurred: {}", self.0);
         (StatusCode::INTERNAL_SERVER_ERROR, "Internal server error").into_response()
     }
@@ -98,6 +104,7 @@ pub async fn list(
     responses(
         (status = 200, description = "Created news item", body = News),
         (status = 401, description = "Missing or invalid auth header"),
+        (status = 422, description = "Empty content"),
         (status = 500, description = "Internal server error"),
     ),
     security(("api_token" = [])),
@@ -184,5 +191,37 @@ mod tests {
         let response = app.oneshot(request).await.unwrap();
 
         assert_eq!(response.status(), StatusCode::OK);
+    }
+
+    #[tokio::test]
+    async fn test_create_empty_content() {
+        let mut repo = MockNewsRepository::new();
+        repo.expect_create().never();
+
+        let repo = Arc::new(repo);
+        let state = AppState { repo };
+        let token = "test".to_string();
+
+        let app = routes(&token).with_state(state);
+        let request: Request<String> = Request::builder()
+            .method(Method::POST)
+            .uri("/news")
+            .header("auth", token)
+            .header(header::CONTENT_TYPE, mime::APPLICATION_JSON.as_ref())
+            .body(
+                json!({
+                    "title": "title",
+                    "pub_date": "2024-01-01T18:00:00",
+                    "sources": ["test"],
+                    "content": "  "
+                })
+                .to_string()
+                .into(),
+            )
+            .unwrap();
+
+        let response = app.oneshot(request).await.unwrap();
+
+        assert_eq!(response.status(), StatusCode::UNPROCESSABLE_ENTITY);
     }
 }

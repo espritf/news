@@ -14,6 +14,6 @@ impl NewsPublisher {
     }
 
     pub async fn publish(&self, input: NewsInput) -> Result<News> {
-        self.repo.create(NewsData::new(&input)).await
+        self.repo.create(NewsData::new(&input)?).await
     }
 }
