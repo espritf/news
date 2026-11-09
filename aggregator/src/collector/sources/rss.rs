@@ -3,8 +3,6 @@ use crate::error::IsRequired;
 use anyhow::Result;
 use chrono::DateTime;
 use serde::Deserialize;
-use std::collections::hash_map::DefaultHasher;
-use std::hash::{Hash, Hasher};
 
 #[derive(Deserialize, Debug)]
 pub struct Config {
@@ -12,9 +10,7 @@ pub struct Config {
 }
 
 pub fn hash_id(id: String) -> String {
-    let mut hasher = DefaultHasher::new();
-    id.hash(&mut hasher);
-    format!("{:x}", hasher.finish())
+    format!("{:016x}", xxhash_rust::xxh3::xxh3_64(id.as_bytes()))
 }
 
 pub fn fetch(config: &Config) -> Result<Data> {
