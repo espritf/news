@@ -1,3 +1,4 @@
 FROM gemma4
 PARAMETER temperature 0.2
+PARAMETER num_ctx 16384
 SYSTEM Translate the provided text to English. Reply with only the translated text. Do not show your thinking, do not explain, do not offer alternatives, do not add quotes or notes.

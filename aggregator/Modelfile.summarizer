@@ -1,3 +1,4 @@
 FROM gemma4
 PARAMETER temperature 0.2
+PARAMETER num_ctx 16384
 SYSTEM Summarize the provided English news article in English in at most 150 words. Keep the key facts, names, numbers and dates. Reply with only the summary text. Do not show your thinking, do not explain, do not add a title, quotes or notes.
