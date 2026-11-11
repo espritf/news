@@ -1,24 +1,22 @@
 mod ollama;
+mod span_metrics;
 
 use anyhow::Result;
 use axum::extract::State;
 use axum::http::StatusCode;
 use axum::response::{IntoResponse, Response};
-use axum::routing::post;
+use axum::routing::{get, post};
 use axum::{Json, Router};
+use metrics_exporter_prometheus::PrometheusBuilder;
 use ollama::Ollama;
 use serde::{Deserialize, Serialize};
 use serde_json::json;
+use span_metrics::SpanMetrics;
 use std::env;
 use std::sync::Arc;
 use tower_http::trace::TraceLayer;
-
-struct AppState {
-    ollama: Ollama,
-    translator: String,
-    summarizer: String,
-    embedder: String,
-}
+use tracing_subscriber::filter::Targets;
+use tracing_subscriber::prelude::*;
 
 #[derive(Serialize, Deserialize)]
 struct Text {
@@ -54,21 +52,31 @@ where
 async fn main() -> Result<()> {
     dotenv_flow::dotenv_flow().ok();
 
-    tracing_subscriber::fmt::init();
+    tracing_subscriber::registry()
+        .with(tracing_subscriber::fmt::layer())
+        // only spans from this crate, so tower-http request spans are skipped
+        .with(SpanMetrics.with_filter(Targets::new().with_target("transformer", tracing::Level::TRACE)))
+        .init();
+
+    // model calls take seconds, so the default buckets are too small
+    let metrics = PrometheusBuilder::new()
+        .set_buckets(&[0.1, 0.5, 1.0, 2.5, 5.0, 10.0, 30.0, 60.0, 120.0])?
+        .install_recorder()?;
 
     let var = |name: &str, default: &str| env::var(name).unwrap_or_else(|_| default.to_owned());
     let address = var("TRANSFORMER_ADDR", "127.0.0.1:3001");
-    let state = Arc::new(AppState {
-        ollama: Ollama::new(var("OLLAMA_ENDPOINT", "http://localhost:11433"))?,
-        translator: var("OLLAMA_TRANSLATOR_MODEL", "translator"),
-        summarizer: var("OLLAMA_SUMMARIZER_MODEL", "summarizer"),
-        embedder: var("OLLAMA_EMBEDDER_MODEL", "embeddinggemma"),
-    });
+    let state = Arc::new(Ollama::new(
+        var("OLLAMA_ENDPOINT", "http://localhost:11433"),
+        var("OLLAMA_TRANSLATOR_MODEL", "translator"),
+        var("OLLAMA_SUMMARIZER_MODEL", "summarizer"),
+        var("OLLAMA_EMBEDDER_MODEL", "embeddinggemma"),
+    )?);
 
     let app = Router::new()
         .route("/translate", post(translate))
         .route("/summarize", post(summarize))
         .route("/embed", post(embed))
+        .route("/metrics", get(move || async move { metrics.render() }))
         .layer(TraceLayer::new_for_http())
         .with_state(state);
 
@@ -81,18 +89,18 @@ async fn main() -> Result<()> {
 }
 
 // translate text to English
-async fn translate(State(state): State<Arc<AppState>>, Json(input): Json<Text>) -> Result<Json<Text>, AppError> {
-    let text = state.ollama.generate(&state.translator, &input.text).await?;
+async fn translate(State(ollama): State<Arc<Ollama>>, Json(input): Json<Text>) -> Result<Json<Text>, AppError> {
+    let text = ollama.translate(&input.text).await?;
     Ok(Json(Text { text }))
 }
 
 // summarize English text
-async fn summarize(State(state): State<Arc<AppState>>, Json(input): Json<Text>) -> Result<Json<Text>, AppError> {
-    let text = state.ollama.generate(&state.summarizer, &input.text).await?;
+async fn summarize(State(ollama): State<Arc<Ollama>>, Json(input): Json<Text>) -> Result<Json<Text>, AppError> {
+    let text = ollama.summarize(&input.text).await?;
     Ok(Json(Text { text }))
 }
 
-async fn embed(State(state): State<Arc<AppState>>, Json(input): Json<Text>) -> Result<Json<Vector>, AppError> {
-    let vector = state.ollama.embed(&state.embedder, &input.text).await?;
+async fn embed(State(ollama): State<Arc<Ollama>>, Json(input): Json<Text>) -> Result<Json<Vector>, AppError> {
+    let vector = ollama.embed(&input.text).await?;
     Ok(Json(Vector { vector }))
 }
