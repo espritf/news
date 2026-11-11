@@ -8,8 +8,6 @@ Rust CLI that fetches news from RSS/HTML sources, extracts article content, tran
 aggregator/
 ├── Cargo.toml            # Crate manifest (diesel/sqlite, reqwest, rss, scraper, readability, etc.)
 ├── diesel.toml           # Diesel CLI config (schema output path, migrations dir)
-├── devenv.nix            # devenv shell: rust toolchain, sqlite, diesel-cli
-├── devenv.lock           # Locked devenv/nix inputs
 ├── Makefile              # DB/task shortcuts (create/clean/drop/show)
 ├── .env                  # Local environment vars (DATABASE_URL, API endpoint/token, TRANSFORMER_ENDPOINT, ...)
 ├── .nvim.lua             # Neovim project-local config
