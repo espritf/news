@@ -1,6 +1,6 @@
 # aggregator
 
-Rust CLI that fetches news from RSS/HTML sources, extracts article content, translates non-English items via a local Ollama model, and publishes them to a remote news API.
+Rust CLI that fetches news from RSS/HTML sources, extracts article content, translates, summarizes and embeds items with the [transformer](../transformer) service, and publishes them to a remote news API.
 
 ## Project tree
 
@@ -8,12 +8,10 @@ Rust CLI that fetches news from RSS/HTML sources, extracts article content, tran
 aggregator/
 ├── Cargo.toml            # Crate manifest (diesel/sqlite, reqwest, rss, scraper, readability, etc.)
 ├── diesel.toml           # Diesel CLI config (schema output path, migrations dir)
-├── devenv.nix            # devenv shell: rust toolchain, sqlite, diesel-cli, ollama process
+├── devenv.nix            # devenv shell: rust toolchain, sqlite, diesel-cli
 ├── devenv.lock           # Locked devenv/nix inputs
-├── Makefile              # DB/task shortcuts (create/clean/drop/show, create-translator, create-summarizer, create-embedder)
-├── Modelfile             # Ollama model definition for the translator (gemma-based, EN-only output)
-├── Modelfile.summarizer  # Ollama model definition for the summarizer (gemma4, max 150 words)
-├── .env                  # Local environment vars (DATABASE_URL, API endpoint/token, ...)
+├── Makefile              # DB/task shortcuts (create/clean/drop/show)
+├── .env                  # Local environment vars (DATABASE_URL, API endpoint/token, TRANSFORMER_ENDPOINT, ...)
 ├── .nvim.lua             # Neovim project-local config
 ├── migrations/           # Diesel SQL migrations for the sqlite schema
 │   ├── 2023-12-11-100421_create_news/     # Initial channels/items tables
@@ -27,10 +25,10 @@ aggregator/
     ├── main.rs           # CLI entrypoint (clap): `fetch`, `transform`, `publish` and `narrate` subcommands, loads sources.toml
     ├── schema.rs          # Diesel-generated schema (channels, items tables) — do not hand-edit
     ├── error.rs           # `IsRequired` helper trait: Option -> Result with a descriptive error
-    ├── ollama.rs          # Calls a model on the local Ollama /api/generate and /api/embed endpoints
-    ├── translator.rs      # Translates text to English with the translator model
-    ├── summarizer.rs      # Summarizes text with the summarizer model
-    ├── embedder.rs        # Embeds title + content (summary) with the embedder model (embeddinggemma)
+    ├── transformer_client.rs # Calls the transformer service: /translate, /summarize, /embed
+    ├── translator.rs      # Translates text to English with the transformer service
+    ├── summarizer.rs      # Summarizes text with the transformer service (only content longer than 300 words)
+    ├── embedder.rs        # Embeds title + content (summary) with the transformer service
     ├── transformer.rs     # `transform` subcommand: runs a pipeline of conditional steps (translate, summarize, embed), stores each applied step in its own table (`translations`, `summaries`, `embeddings`)
     ├── publisher.rs       # Publishes transformed items (summary, else translation, else the original), POSTs to NEWS_API_ENDPOINT
     ├── narrator.rs        # `narrate` subcommand: loads today's published news from sqlite, speaks each item with `read-md` into var/audio/<date>/, joins the parts with pauses (ffmpeg), PUTs the MP3 to NEWS_AUDIO_ENDPOINT/<date>

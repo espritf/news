@@ -1,4 +1,4 @@
-use crate::ollama;
+use crate::transformer_client;
 use crate::schema::summaries;
 use crate::transformer::Doc;
 use anyhow::Result;
@@ -12,13 +12,8 @@ pub fn apply(doc: &mut Doc) -> Result<bool> {
     if doc.content.split_whitespace().count() <= MIN_WORDS {
         return Ok(false);
     }
-    doc.content = summarize(&doc.content)?;
+    doc.content = transformer_client::summarize(&doc.content)?;
     Ok(true)
-}
-
-fn summarize(text: &str) -> Result<String> {
-    let model = std::env::var("OLLAMA_SUMMARIZER_MODEL").unwrap_or_else(|_| "summarizer".to_owned());
-    ollama::generate(&model, text)
 }
 
 pub fn store(conn: &mut SqliteConnection, doc: &Doc) -> QueryResult<usize> {

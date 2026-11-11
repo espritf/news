@@ -1,6 +1,6 @@
 pub mod schema;
 pub mod collector;
-pub mod ollama;
+pub mod transformer_client;
 pub mod translator;
 pub mod summarizer;
 pub mod embedder;
