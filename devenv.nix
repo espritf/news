@@ -48,4 +48,16 @@ in
     server.exec = "cd ${root}/server && cargo run";
     client.exec = "cd ${root}/client && bun run dev";
   };
+
+  # web UI on http://localhost:9090
+  services.prometheus = {
+    enable = true;
+    scrapeConfigs = [
+      {
+        job_name = "transformer";
+        scrape_interval = "15s";
+        static_configs = [ { targets = [ "127.0.0.1:3001" ]; } ];
+      }
+    ];
+  };
 }

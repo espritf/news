@@ -32,17 +32,42 @@ struct EmbedResponse {
 pub struct Ollama {
     client: reqwest::Client,
     host: String,
+    translator: String,
+    summarizer: String,
+    embedder: String,
 }
 
 impl Ollama {
-    pub fn new(host: String) -> Result<Self> {
+    pub fn new(host: String, translator: String, summarizer: String, embedder: String) -> Result<Self> {
         let client = reqwest::Client::builder().timeout(Duration::from_secs(1200)).build()?;
-        Ok(Self { client, host })
+        Ok(Self { client, host, translator, summarizer, embedder })
+    }
+
+    // translate text to English
+    #[tracing::instrument(skip_all, fields(text_len = text.len()))]
+    pub async fn translate(&self, text: &str) -> Result<String> {
+        self.generate(&self.translator, text).await
+    }
+
+    // summarize English text
+    #[tracing::instrument(skip_all, fields(text_len = text.len()))]
+    pub async fn summarize(&self, text: &str) -> Result<String> {
+        self.generate(&self.summarizer, text).await
+    }
+
+    // send a text to the Ollama /api/embed endpoint and return its embedding
+    #[tracing::instrument(skip_all, fields(text_len = text.len()))]
+    pub async fn embed(&self, text: &str) -> Result<Vec<f32>> {
+        let model = &self.embedder;
+        let res: EmbedResponse = self.post("embed", model, &EmbedRequest { model, input: text }).await?;
+        res.embeddings
+            .into_iter()
+            .next()
+            .ok_or_else(|| anyhow::anyhow!("Ollama model {} returned no embedding", model))
     }
 
     // send a prompt to the Ollama /api/generate endpoint and return the reply
-    #[tracing::instrument(skip(self, prompt), fields(prompt_len = prompt.len()))]
-    pub async fn generate(&self, model: &str, prompt: &str) -> Result<String> {
+    async fn generate(&self, model: &str, prompt: &str) -> Result<String> {
         let res: GenerateResponse = self
             .post("generate", model, &GenerateRequest { model, prompt, stream: false, think: false })
             .await?;
@@ -54,16 +79,6 @@ impl Ollama {
             return Err(anyhow::anyhow!("Ollama model {} returned an empty response", model));
         }
         Ok(response.to_owned())
-    }
-
-    // send a text to the Ollama /api/embed endpoint and return its embedding
-    #[tracing::instrument(skip(self, input), fields(input_len = input.len()))]
-    pub async fn embed(&self, model: &str, input: &str) -> Result<Vec<f32>> {
-        let res: EmbedResponse = self.post("embed", model, &EmbedRequest { model, input }).await?;
-        res.embeddings
-            .into_iter()
-            .next()
-            .ok_or_else(|| anyhow::anyhow!("Ollama model {} returned no embedding", model))
     }
 
     async fn post<T: DeserializeOwned>(&self, path: &str, model: &str, body: &impl Serialize) -> Result<T> {

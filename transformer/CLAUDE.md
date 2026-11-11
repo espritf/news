@@ -5,11 +5,13 @@ calls it for each step of its `transform` pipeline. The service does not store d
 
 ## API
 
-All endpoints accept `{"text": "..."}`. On a model failure they return `502` with `{"error": "..."}`.
+All `POST` endpoints accept `{"text": "..."}`. On a model failure they return `502` with `{"error": "..."}`.
 
 - `POST /translate` translates the text to English. Returns `{"text": "..."}`.
 - `POST /summarize` summarizes English text. Returns `{"text": "..."}`.
 - `POST /embed` embeds the text. Returns `{"vector": [f32, ...]}`.
+- `GET /metrics` returns Prometheus metrics: `transformer_span_duration_seconds` for each
+  `#[tracing::instrument]` function.
 
 ## Project tree
 
@@ -21,6 +23,7 @@ transformer/
 ├── Modelfile.summarizer  # Ollama model definition for the summarizer (gemma4, max 150 words)
 ├── .env                  # Local environment vars (TRANSFORMER_ADDR, OLLAMA_ENDPOINT, OLLAMA_*_MODEL)
 └── src/
-    ├── main.rs           # Server entrypoint: loads env, routes and handlers for /translate, /summarize, /embed
-    └── ollama.rs         # Async client for the Ollama /api/generate and /api/embed endpoints
+    ├── main.rs           # Server entrypoint: loads env, routes and handlers for /translate, /summarize, /embed, /metrics
+    ├── ollama.rs         # Async Ollama client: translate, summarize and embed with the configured models
+    └── span_metrics.rs   # Tracing layer that records span durations as Prometheus histograms
 ```
