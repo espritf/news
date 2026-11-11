@@ -31,18 +31,19 @@ in
   # .env with dotenv_flow from the current directory, so run it from there.
   # The aggregator is a CLI: run its commands by hand from aggregator/.
   processes = {
-    ollama = {
-      exec = "OLLAMA_HOST=127.0.0.1:11433 ${pkgs.ollama}/bin/ollama serve";
-      ready = {
-        http.get = {
-          port = 11433;
-          path = "/";
-        };
-        initial_delay = 1;
-        period = 2;
-        timeout = 60;
-      };
-    };
+    # we use global ollama for now, but you can also run it in devenv with the following config:
+    # ollama = {
+    #   exec = "OLLAMA_HOST=127.0.0.1:11433 ${pkgs.ollama}/bin/ollama serve";
+    #   ready = {
+    #     http.get = {
+    #       port = 11433;
+    #       path = "/";
+    #     };
+    #     initial_delay = 1;
+    #     period = 2;
+    #     timeout = 60;
+    #   };
+    # };
     transformer.exec = "cd ${root}/transformer && cargo run";
     server.exec = "cd ${root}/server && cargo run";
     client.exec = "cd ${root}/client && bun run dev";
