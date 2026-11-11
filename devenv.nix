@@ -44,9 +44,34 @@ in
     #     timeout = 60;
     #   };
     # };
-    transformer.exec = "cd ${root}/transformer && cargo run";
-    server.exec = "cd ${root}/server && cargo run";
-    client.exec = "cd ${root}/client && bun run dev";
+    # No ready timeout: the first `cargo run` can compile for minutes.
+    transformer = {
+      exec = "cd ${root}/transformer && cargo run";
+      ready = {
+        http.get = {
+          port = 3001;
+          path = "/readyz";
+        };
+        period = 2;
+      };
+    };
+    server = {
+      exec = "cd ${root}/server && cargo run";
+      ready = {
+        http.get = {
+          port = 3000;
+          path = "/readyz";
+        };
+        period = 2;
+      };
+    };
+    client = {
+      exec = "cd ${root}/client && bun run dev";
+      ready = {
+        http.get.port = 5173;
+        period = 2;
+      };
+    };
   };
 
   # web UI on http://localhost:9090

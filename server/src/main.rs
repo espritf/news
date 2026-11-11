@@ -1,4 +1,5 @@
 use anyhow::Result;
+use axum::routing::get;
 use news::app::AppState;
 use news::audio;
 use news::news::handlers::{routes, ApiDoc};
@@ -36,6 +37,8 @@ async fn main() -> Result<()> {
         .with_state(state)
         .merge(audio::routes(&token, audio_dir.into()))
         .layer(TraceLayer::new_for_http())
+        // after the trace layer, so readiness probes are not logged
+        .route("/readyz", get(|| async { "ok" }))
         .merge(SwaggerUi::new("/swagger-ui").url("/api-docs/openapi.json", ApiDoc::openapi()))
         .layer(cors);
 

@@ -78,6 +78,8 @@ async fn main() -> Result<()> {
         .route("/embed", post(embed))
         .route("/metrics", get(move || async move { metrics.render() }))
         .layer(TraceLayer::new_for_http())
+        // after the trace layer, so readiness probes are not logged
+        .route("/readyz", get(|| async { "ok" }))
         .with_state(state);
 
     let listener = tokio::net::TcpListener::bind(&address).await?;
