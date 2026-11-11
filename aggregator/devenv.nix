@@ -8,6 +8,7 @@
     pkgs.sqlite
     pkgs.rust-analyzer
     pkgs.ollama
+    pkgs.sqls
   ];
 
   processes.ollama = {
