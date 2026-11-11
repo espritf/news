@@ -1,4 +1,4 @@
-use crate::ollama;
+use crate::transformer_client;
 use crate::schema::translations;
 use crate::transformer::Doc;
 use anyhow::Result;
@@ -9,16 +9,11 @@ pub fn apply(doc: &mut Doc) -> Result<bool> {
     if doc.lang == "en" {
         return Ok(false);
     }
-    let title = translate(&doc.title)?;
-    doc.content = translate(&doc.content)?;
+    let title = transformer_client::translate(&doc.title)?;
+    doc.content = transformer_client::translate(&doc.content)?;
     doc.title = title;
     doc.lang = "en".to_owned();
     Ok(true)
-}
-
-fn translate(text: &str) -> Result<String> {
-    let model = std::env::var("OLLAMA_TRANSLATOR_MODEL").unwrap_or_else(|_| "translator".to_owned());
-    ollama::generate(&model, text)
 }
 
 pub fn store(conn: &mut SqliteConnection, doc: &Doc) -> QueryResult<usize> {

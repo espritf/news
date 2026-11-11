@@ -7,7 +7,8 @@ sentence-embedding vectors (pgvector).
 ```
 aggregator  ──fetch──▶  sources.toml (RSS/HTML)  ──▶  SQLite (var/aggregator.db)
     │
-    └──publish──▶  translates titles/content (Ollama) ──▶  POST /news (server)
+    ├──transform──▶  transformer (Ollama): translate, summarize, embed
+    └──publish──▶  POST /news (server)
 
 server  ──▶  embeds title via Ollama ──▶  Postgres + pgvector ──▶  GET /news (+ search)
 
@@ -18,8 +19,9 @@ client  ──▶  fetches /news, groups by day, text-to-speech playback, semant
 
 - **[aggregator](aggregator)** — Rust CLI that fetches news from configured RSS/HTML
   sources into a local SQLite database, translates untranslated titles and content to
-  English (via a local [Ollama](https://ollama.ai) model), and publishes them to the
-  server's API.
+  English with the transformer service, and publishes them to the server's API.
+- **[transformer](transformer)** — Stateless Axum service that translates, summarizes and
+  embeds text with local [Ollama](https://ollama.ai) models (`POST /translate`, `/summarize`, `/embed`).
 - **[server](server)** — Axum API server backed by Postgres + [pgvector](https://github.com/pgvector/pgvector).
   Accepts published news (token-authenticated), generates title embeddings via a local
   [Ollama](https://ollama.ai) model, and serves news listing with optional semantic search.
@@ -34,12 +36,21 @@ Each component has a devenv config (`server`, `client`) or can be run directly w
 
 ```sh
 cd aggregator
-# .env holds shared config (DATABASE_URL, NEWS_API_ENDPOINT, OLLAMA_ENDPOINT,
-# OLLAMA_TRANSLATOR_MODEL); create a gitignored .env.local with secrets: NEWS_API_TOKEN
-ollama pull <OLLAMA_TRANSLATOR_MODEL>  # e.g. `translator` (see aggregator/Modelfile)
-make create           # run diesel migrations, creates var/aggregator.db
-cargo run -- fetch    # collect news from sources.toml
-cargo run -- publish  # translate + publish unpublished items to the server
+# .env holds shared config (DATABASE_URL, NEWS_API_ENDPOINT, TRANSFORMER_ENDPOINT);
+# create a gitignored .env.local with secrets: NEWS_API_TOKEN
+make create             # run diesel migrations, creates var/aggregator.db
+cargo run -- fetch      # collect news from sources.toml
+cargo run -- transform  # translate, summarize and embed with the transformer service
+cargo run -- publish    # publish transformed items to the server
+```
+
+**transformer**
+
+```sh
+cd transformer
+# .env holds TRANSFORMER_ADDR, OLLAMA_ENDPOINT and the OLLAMA_*_MODEL names
+make build              # create the Ollama models (see Modelfile, Modelfile.summarizer)
+cargo run
 ```
 
 **server**
