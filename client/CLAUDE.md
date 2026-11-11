@@ -8,13 +8,11 @@ Svelte + Vite frontend that fetches published news items from the `server` API, 
 client/
 ├── package.json           # Deps (svelte, vite, pico css, fontawesome) and dev/build/preview scripts
 ├── package-lock.json       # npm lockfile
-├── bun.lockb                # Bun lockfile (bun used to run `dev` in devenv)
+├── bun.lockb                # Bun lockfile
 ├── vite.config.js          # Vite + svelte plugin config; dev server bound to 0.0.0.0
 ├── svelte.config.js        # Enables vitePreprocess (SCSS/TS in .svelte files)
 ├── jsconfig.json           # JS type-checking config (checkJs) for editor/LSP support
 ├── index.html              # Vite entry HTML, mounts #app and loads src/main.js
-├── devenv.nix              # devenv shell: language servers + bun-enabled JS toolchain, `run` script = bun dev
-├── devenv.lock             # Locked devenv/nix inputs
 ├── .env                    # VITE_API_URL pointing at the news server API
 ├── .nvim.lua               # Neovim LSP config (svelte, ts_ls, cssls, html, jsonls)
 ├── README.md               # Stock create-vite Svelte template README

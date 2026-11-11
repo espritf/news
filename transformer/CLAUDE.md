@@ -16,8 +16,6 @@ All endpoints accept `{"text": "..."}`. On a model failure they return `502` wit
 ```
 transformer/
 ├── Cargo.toml            # Crate manifest (axum, tokio, async reqwest)
-├── devenv.nix            # devenv shell: rust toolchain, ollama process on 127.0.0.1:11433
-├── devenv.lock           # Locked devenv/nix inputs
 ├── Makefile              # Creates the Ollama models (create-translator, create-summarizer, create-embedder, build)
 ├── Modelfile             # Ollama model definition for the translator (gemma-based, EN-only output)
 ├── Modelfile.summarizer  # Ollama model definition for the summarizer (gemma4, max 150 words)

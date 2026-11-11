@@ -30,7 +30,11 @@ client  ──▶  fetches /news, groups by day, text-to-speech playback, semant
 
 ### Getting started
 
-Each component has a devenv config (`server`, `client`) or can be run directly with Cargo/Bun.
+The root `devenv.nix` gives one shell for all components (`devenv shell`). Without devenv, run each component directly with Cargo/Bun.
+
+```sh
+devenv up    # start ollama, transformer, server and client
+```
 
 **aggregator**
 
@@ -57,8 +61,6 @@ cargo run
 
 ```sh
 cd server
-devenv shell            # or install rustc, diesel-cli, postgresql, openssl manually
-                         # starts Postgres with pgvector automatically (services.postgres)
 # .env holds shared config (DATABASE_URL, POSTGRES_*, SERVER_ADDR, EMBEDDING_MODEL);
 # create a gitignored .env.local to override NEWS_API_TOKEN locally
 make create             # run diesel migrations
@@ -70,7 +72,7 @@ cargo run
 
 ```sh
 cd client
-devenv shell    # or: bun install
+bun install
 cp .env .env.local   # set VITE_API_URL to the server's address
 bun run dev
 ```

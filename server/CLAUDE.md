@@ -10,8 +10,6 @@ in AUDIO_DIR, lists the dates (`GET /audio`) and serves the files (`GET /audio/<
 server/
 ├── Cargo.toml             # Crate manifest (axum, diesel-async/sqlite, utoipa, ...)
 ├── Makefile                # DB/task shortcuts via sqlite3+diesel (create/clean/drop/redo/show)
-├── devenv.nix               # devenv shell: rust toolchain, sqlite
-├── devenv.lock               # Locked devenv/nix inputs
 ├── diesel.toml                # Diesel CLI config (schema output path, migrations dir)
 ├── .env                        # Local environment vars (DATABASE_URL, NEWS_API_TOKEN, ...)
 ├── .nvim.lua                    # Neovim project-local config (enables rust_analyzer)
