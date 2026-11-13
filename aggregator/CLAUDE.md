@@ -25,7 +25,7 @@ aggregator/
     ├── error.rs           # `IsRequired` helper trait: Option -> Result with a descriptive error
     ├── transformer_client.rs # Calls the transformer service: /translate, /summarize, /embed
     ├── translator.rs      # Translates text to English with the transformer service
-    ├── summarizer.rs      # Summarizes text with the transformer service (only content longer than 300 words)
+    ├── summarizer.rs      # Summarizes text with the transformer service (only content longer than 200 words, override with SUMMARY_MIN_WORDS)
     ├── embedder.rs        # Embeds title + content (summary) with the transformer service
     ├── transformer.rs     # `transform` subcommand: runs a pipeline of conditional steps (translate, summarize, embed), stores each applied step in its own table (`translations`, `summaries`, `embeddings`)
     ├── publisher.rs       # Publishes transformed items (summary, else translation, else the original), POSTs to NEWS_API_ENDPOINT
