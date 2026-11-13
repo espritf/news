@@ -1,9 +1,8 @@
-use super::model::{News, NewsError, NewsInput, QueryParams};
+use super::model::{News, NewsError, NewsInput, QueryParams, SourceInput};
 use crate::app::AppState;
 use crate::news::security::auth;
 use anyhow::Result;
-use axum::extract::State;
-use axum::extract::Query;
+use axum::extract::{Path, Query, State};
 use axum::http::StatusCode;
 use axum::middleware;
 use axum::response::IntoResponse;
@@ -18,14 +17,15 @@ use utoipa::{Modify, OpenApi};
 pub fn routes(token: &str) -> Router<AppState> {
     Router::new()
         .route("/news", post(publish))
+        .route("/news/:id/sources", post(add_source))
         .route_layer(middleware::from_fn_with_state(token.to_owned(), auth))
         .route("/news", get(list))
 }
 
 #[derive(OpenApi)]
 #[openapi(
-    paths(list, publish),
-    components(schemas(News, NewsInput)),
+    paths(list, publish, add_source),
+    components(schemas(News, NewsInput, SourceInput)),
     tags((name = "news", description = "News publishing and listing")),
     modifiers(&SecurityAddon),
 )]
@@ -118,6 +118,37 @@ pub async fn publish(
     let news = state.publisher().publish(input).await?;
 
     Ok(Json(news))
+}
+
+/// Add a source to news
+///
+/// Adds the source to the sources of the news item, if it is not there yet.
+/// Requires the `auth` header to match the configured API token.
+#[utoipa::path(
+    post,
+    path = "/news/{id}/sources",
+    tag = "news",
+    params(("id" = i32, Path, description = "News id")),
+    request_body = SourceInput,
+    responses(
+        (status = 200, description = "Updated news item", body = News),
+        (status = 401, description = "Missing or invalid auth header"),
+        (status = 404, description = "News not found"),
+        (status = 500, description = "Internal server error"),
+    ),
+    security(("api_token" = [])),
+)]
+pub async fn add_source(
+    State(state): State<AppState>,
+    Path(id): Path<i32>,
+    Json(input): Json<SourceInput>,
+) -> Result<Response, AppError> {
+    tracing::info!("Adding source to news {}", id);
+
+    match state.repo.add_source(id, input.source).await? {
+        Some(news) => Ok(Json(news).into_response()),
+        None => Ok(StatusCode::NOT_FOUND.into_response()),
+    }
 }
 
 #[cfg(test)]
@@ -223,5 +254,67 @@ mod tests {
         let response = app.oneshot(request).await.unwrap();
 
         assert_eq!(response.status(), StatusCode::UNPROCESSABLE_ENTITY);
+    }
+
+    fn add_source_request(token: Option<&str>) -> Request<String> {
+        let mut builder = Request::builder()
+            .method(Method::POST)
+            .uri("/news/1/sources")
+            .header(header::CONTENT_TYPE, mime::APPLICATION_JSON.as_ref());
+        if let Some(token) = token {
+            builder = builder.header("auth", token);
+        }
+        builder
+            .body(json!({ "source": "https://example.com/a" }).to_string())
+            .unwrap()
+    }
+
+    #[tokio::test]
+    async fn test_add_source_unauth() {
+        let mut repo = MockNewsRepository::new();
+        repo.expect_add_source().never();
+
+        let state = AppState { repo: Arc::new(repo) };
+        let app = routes("test").with_state(state);
+
+        let response = app.oneshot(add_source_request(None)).await.unwrap();
+
+        assert_eq!(response.status(), StatusCode::UNAUTHORIZED);
+    }
+
+    #[tokio::test]
+    async fn test_add_source() {
+        let mut repo = MockNewsRepository::new();
+        repo.expect_add_source()
+            .withf(|id, source| *id == 1 && source == "https://example.com/a")
+            .return_once(|_, source| {
+                Ok(Some(News::new(
+                    1,
+                    "title".to_string(),
+                    NaiveDateTime::from_str("2024-01-01T18:00:00").unwrap(),
+                    vec![source],
+                    "content".to_string(),
+                )))
+            });
+
+        let state = AppState { repo: Arc::new(repo) };
+        let app = routes("test").with_state(state);
+
+        let response = app.oneshot(add_source_request(Some("test"))).await.unwrap();
+
+        assert_eq!(response.status(), StatusCode::OK);
+    }
+
+    #[tokio::test]
+    async fn test_add_source_not_found() {
+        let mut repo = MockNewsRepository::new();
+        repo.expect_add_source().return_once(|_, _| Ok(None));
+
+        let state = AppState { repo: Arc::new(repo) };
+        let app = routes("test").with_state(state);
+
+        let response = app.oneshot(add_source_request(Some("test"))).await.unwrap();
+
+        assert_eq!(response.status(), StatusCode::NOT_FOUND);
     }
 }

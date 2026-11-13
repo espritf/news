@@ -46,6 +46,11 @@ pub struct NewsInput {
     pub content: String,
 }
 
+#[derive(Deserialize, Debug, ToSchema)]
+pub struct SourceInput {
+    pub source: String,
+}
+
 #[derive(Debug, PartialEq, Insertable)]
 #[diesel(table_name = news)]
 #[diesel(check_for_backend(Backend))]
