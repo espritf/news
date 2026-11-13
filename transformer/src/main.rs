@@ -60,7 +60,7 @@ async fn main() -> Result<()> {
 
     // model calls take seconds, so the default buckets are too small
     let metrics = PrometheusBuilder::new()
-        .set_buckets(&[0.1, 0.5, 1.0, 2.5, 5.0, 10.0, 30.0, 60.0, 120.0])?
+        .set_buckets(&[0.1, 0.5, 1.0, 2.5, 5.0, 10.0, 30.0, 60.0, 120.0, 300.0, 600.0])?
         .install_recorder()?;
 
     let var = |name: &str, default: &str| env::var(name).unwrap_or_else(|_| default.to_owned());
