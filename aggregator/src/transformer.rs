@@ -50,7 +50,7 @@ impl Kind {
 pub enum Stage {
     // unpublished items that did not go through the pipeline
     Fetched,
-    // unpublished items that went through the pipeline
+    // unpublished items that went through the pipeline and are not duplicates
     Transformed,
     // published items with a pub_date on the given day
     Published(NaiveDate),
@@ -83,6 +83,7 @@ pub fn restore(conn: &mut SqliteConnection, stage: Stage) -> QueryResult<Vec<Doc
             .filter(items::transformed_at.is_null()),
         Stage::Transformed => query
             .filter(items::published_id.is_null())
+            .filter(items::duplicate_of.is_null())
             .filter(items::transformed_at.is_not_null()),
         Stage::Published(date) => {
             let start = date.and_time(NaiveTime::MIN);
