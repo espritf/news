@@ -4,12 +4,19 @@ use crate::transformer::Doc;
 use anyhow::Result;
 use diesel::prelude::*;
 
-// content longer than this is summarized
-const MIN_WORDS: usize = 300;
+// content longer than this is summarized, override with SUMMARY_MIN_WORDS
+const MIN_WORDS: usize = 200;
+
+fn min_words() -> Result<usize> {
+    match std::env::var("SUMMARY_MIN_WORDS") {
+        Ok(v) => Ok(v.parse()?),
+        Err(_) => Ok(MIN_WORDS),
+    }
+}
 
 // summarize doc content, return false if content is short
 pub fn apply(doc: &mut Doc) -> Result<bool> {
-    if doc.content.split_whitespace().count() <= MIN_WORDS {
+    if doc.content.split_whitespace().count() <= min_words()? {
         return Ok(false);
     }
     doc.content = transformer_client::summarize(&doc.content)?;
