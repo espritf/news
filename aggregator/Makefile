@@ -12,7 +12,7 @@ drop:
 	rm -f $(DB_PATH)
 
 reset-republish:
-	sqlite3 $(DB_PATH) 'update items set published_id = null'
+	sqlite3 $(DB_PATH) 'update items set published_id = null, duplicate_of = null'
 
 show:
 	sqlite3 $(DB_PATH) 'select * from items'

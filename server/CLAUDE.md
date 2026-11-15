@@ -1,6 +1,6 @@
 # server
 
-Axum HTTP API (crate name `news`) backed by SQLite: stores news items (`POST /news`) and
+Axum HTTP API (crate name `news`) backed by SQLite: stores news items (`POST /news`), adds sources to them (`POST /news/<id>/sources`) and
 lists them by publish date (`GET /news`). Stores narrated news as one MP3 for each day (`PUT /audio/<date>`)
 in AUDIO_DIR, lists the dates (`GET /audio`) and serves the files (`GET /audio/<date>`).
 
@@ -26,8 +26,8 @@ server/
     ├── schema.patch        # Applied by diesel print-schema: maps news.sources to Json
     └── news/
         ├── mod.rs          # Re-exports the news submodules
-        ├── handlers.rs     # HTTP handlers + OpenAPI/Swagger docs for GET/POST /news
-        ├── model.rs        # News/NewsInput/NewsData/QueryParams types
+        ├── handlers.rs     # HTTP handlers + OpenAPI/Swagger docs for GET/POST /news, POST /news/<id>/sources
+        ├── model.rs        # News/NewsInput/SourceInput/NewsData/QueryParams types
         ├── publisher.rs    # Publishes a news item
         ├── repository.rs   # NewsRepositoryImpl: diesel-async queries against SQLite
         └── security.rs     # Auth middleware checking the `auth` header against the API token
