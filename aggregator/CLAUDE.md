@@ -18,7 +18,8 @@ aggregator/
 │   ├── 2026-10-27-190419-0000_add_transformed_at_to_items/  # Marks items that went through the pipeline
 │   ├── 2026-10-29-180000-0000_split_transformations/  # One table for each step: translations, summaries (no title)
 │   ├── 2026-10-29-200000-0000_add_lang_to_translations/  # Stores the target language of each translation
-│   └── 2026-11-09-120000-0000_create_embeddings/  # Embedding vector of each item (f32 LE blob)
+│   ├── 2026-11-09-120000-0000_create_embeddings/  # Embedding vector of each item (f32 LE blob)
+│   └── 2026-11-13-120000-0000_add_duplicate_of_to_items/  # Marks a duplicate with the id of the item it duplicates
 └── src/
     ├── main.rs           # CLI entrypoint (clap): `fetch`, `transform`, `publish` and `narrate` subcommands, loads sources.toml
     ├── schema.rs          # Diesel-generated schema (channels, items tables) — do not hand-edit
@@ -28,7 +29,8 @@ aggregator/
     ├── summarizer.rs      # Summarizes text with the transformer service (only content longer than 200 words, override with SUMMARY_MIN_WORDS)
     ├── embedder.rs        # Embeds title + content (summary) with the transformer service
     ├── transformer.rs     # `transform` subcommand: runs a pipeline of conditional steps (translate, summarize, embed), stores each applied step in its own table (`translations`, `summaries`, `embeddings`)
-    ├── publisher.rs       # Publishes transformed items (summary, else translation, else the original), POSTs to NEWS_API_ENDPOINT
+    ├── deduplicator.rs    # Finds the published item with the most similar embedding (cosine similarity >= DUPLICATE_THRESHOLD)
+    ├── publisher.rs       # Publishes transformed items (summary, else translation, else the original), POSTs to NEWS_API_ENDPOINT; a duplicate is not published: its link is added to the sources of the published item (POST NEWS_API_ENDPOINT/<id>/sources) and items.duplicate_of is set
     ├── narrator.rs        # `narrate` subcommand: loads today's published news from sqlite, speaks each item with `read-md` into var/audio/<date>/, joins the parts with pauses (ffmpeg), PUTs the MP3 to NEWS_AUDIO_ENDPOINT/<date>
     └── collector/
         ├── mod.rs         # Orchestrates fetch-per-source + upsert channels/items into sqlite

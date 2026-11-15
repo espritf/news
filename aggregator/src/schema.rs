@@ -30,6 +30,7 @@ diesel::table! {
         published_id -> Nullable<Integer>,
         content -> Text,
         transformed_at -> Nullable<Timestamp>,
+        duplicate_of -> Nullable<Integer>,
     }
 }
 

@@ -11,6 +11,8 @@ use mockall::automock;
 pub trait NewsRepository: Send + Sync {
     async fn list(&self, limit: u8) -> Result<Vec<News>>;
     async fn create(&self, input: NewsData) -> Result<News>;
+    // add the source to the news sources, None if the news does not exist
+    async fn add_source(&self, id: i32, source: String) -> Result<Option<News>>;
 }
 
 #[derive(Clone)]

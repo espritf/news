@@ -5,6 +5,7 @@ pub mod translator;
 pub mod summarizer;
 pub mod embedder;
 pub mod transformer;
+pub mod deduplicator;
 pub mod publisher;
 pub mod narrator;
 pub mod error;
