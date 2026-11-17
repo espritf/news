@@ -8,7 +8,7 @@ use axum::response::{IntoResponse, Response};
 use axum::routing::{get, post};
 use axum::{Json, Router};
 use metrics_exporter_prometheus::PrometheusBuilder;
-use ollama::Ollama;
+use ollama::{EmbedKind, Ollama};
 use serde::{Deserialize, Serialize};
 use serde_json::json;
 use span_metrics::SpanMetrics;
@@ -102,7 +102,15 @@ async fn summarize(State(ollama): State<Arc<Ollama>>, Json(input): Json<Text>) -
     Ok(Json(Text { text }))
 }
 
-async fn embed(State(ollama): State<Arc<Ollama>>, Json(input): Json<Text>) -> Result<Json<Vector>, AppError> {
-    let vector = ollama.embed(&input.text).await?;
+#[derive(Deserialize)]
+struct EmbedInput {
+    text: String,
+    kind: EmbedKind,
+    title: Option<String>,
+}
+
+// embed text with the prompt prefix of its kind
+async fn embed(State(ollama): State<Arc<Ollama>>, Json(input): Json<EmbedInput>) -> Result<Json<Vector>, AppError> {
+    let vector = ollama.embed(input.kind, input.title.as_deref(), &input.text).await?;
     Ok(Json(Vector { vector }))
 }

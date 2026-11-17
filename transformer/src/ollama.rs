@@ -28,6 +28,28 @@ struct EmbedResponse {
     embeddings: Vec<Vec<f32>>,
 }
 
+// the use of an embedding: a document to store, a query to search with,
+// or a text to compare with other texts of the same kind (symmetric)
+#[derive(Deserialize, Clone, Copy)]
+#[serde(rename_all = "lowercase")]
+pub enum EmbedKind {
+    Document,
+    Query,
+    Similarity,
+}
+
+// the embeddinggemma prompt for the kind, see https://ai.google.dev/gemma/docs/embeddinggemma
+fn prompt(kind: EmbedKind, title: Option<&str>, text: &str) -> String {
+    match kind {
+        EmbedKind::Document => {
+            let title = title.filter(|t| !t.is_empty()).unwrap_or("none");
+            format!("title: {title} | text: {text}")
+        }
+        EmbedKind::Query => format!("task: search result | query: {text}"),
+        EmbedKind::Similarity => format!("task: sentence similarity | query: {text}"),
+    }
+}
+
 #[derive(Clone)]
 pub struct Ollama {
     client: reqwest::Client,
@@ -55,11 +77,12 @@ impl Ollama {
         self.generate(&self.summarizer, text).await
     }
 
-    // send a text to the Ollama /api/embed endpoint and return its embedding
+    // embed a text with the embeddinggemma prompt prefix of its kind
     #[tracing::instrument(skip_all, fields(text_len = text.len()))]
-    pub async fn embed(&self, text: &str) -> Result<Vec<f32>> {
+    pub async fn embed(&self, kind: EmbedKind, title: Option<&str>, text: &str) -> Result<Vec<f32>> {
         let model = &self.embedder;
-        let res: EmbedResponse = self.post("embed", model, &EmbedRequest { model, input: text }).await?;
+        let input = &prompt(kind, title, text);
+        let res: EmbedResponse = self.post("embed", model, &EmbedRequest { model, input }).await?;
         res.embeddings
             .into_iter()
             .next()
@@ -89,5 +112,27 @@ impl Ollama {
         }
 
         Ok(res.json().await?)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn document_prompt() {
+        assert_eq!(prompt(EmbedKind::Document, Some("Rain"), "It rains."), "title: Rain | text: It rains.");
+        assert_eq!(prompt(EmbedKind::Document, None, "It rains."), "title: none | text: It rains.");
+        assert_eq!(prompt(EmbedKind::Document, Some(""), "It rains."), "title: none | text: It rains.");
+    }
+
+    #[test]
+    fn query_prompt() {
+        assert_eq!(prompt(EmbedKind::Query, Some("Rain"), "rain"), "task: search result | query: rain");
+    }
+
+    #[test]
+    fn similarity_prompt() {
+        assert_eq!(prompt(EmbedKind::Similarity, Some("Rain"), "It rains."), "task: sentence similarity | query: It rains.");
     }
 }

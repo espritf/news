@@ -1,4 +1,5 @@
 use crate::schema::{channels, embeddings, items, summaries, translations};
+use crate::deduplicator::{self, Verdict};
 use crate::{embedder, summarizer, translator};
 use anyhow::Result;
 use chrono::{Days, NaiveDate, NaiveDateTime, NaiveTime};
@@ -11,8 +12,9 @@ pub enum Kind {
     Embedding,
 }
 
+// steps for canonical items after deduplication;
 // order matters: each step receives the output of the previous one
-const PIPELINE: [Kind; 3] = [Kind::Translation, Kind::Summarization, Kind::Embedding];
+const PIPELINE: [Kind; 2] = [Kind::Translation, Kind::Summarization];
 
 // field order matches the select in `restore`
 #[derive(Queryable)]
@@ -52,7 +54,7 @@ pub enum Stage {
     Fetched,
     // unpublished items that went through the pipeline and are not duplicates
     Transformed,
-    // published items with a pub_date on the given day
+    // published canonical items with a pub_date on the given day
     Published(NaiveDate),
 }
 
@@ -80,7 +82,8 @@ pub fn restore(conn: &mut SqliteConnection, stage: Stage) -> QueryResult<Vec<Doc
     let query = match stage {
         Stage::Fetched => query
             .filter(items::published_id.is_null())
-            .filter(items::transformed_at.is_null()),
+            .filter(items::transformed_at.is_null())
+            .order((items::pub_date, items::id)),
         Stage::Transformed => query
             .filter(items::published_id.is_null())
             .filter(items::duplicate_of.is_null())
@@ -89,6 +92,7 @@ pub fn restore(conn: &mut SqliteConnection, stage: Stage) -> QueryResult<Vec<Doc
             let start = date.and_time(NaiveTime::MIN);
             query
                 .filter(items::published_id.is_not_null())
+                .filter(items::duplicate_of.is_null())
                 .filter(items::pub_date.ge(start))
                 .filter(items::pub_date.lt(start + Days::new(1)))
                 .order(items::pub_date)
@@ -111,17 +115,44 @@ pub fn restore(conn: &mut SqliteConnection, stage: Stage) -> QueryResult<Vec<Doc
         .collect())
 }
 
-// run the pipeline on all unpublished items that are not transformed yet,
-// skip steps that do not apply
+// apply a step to doc and store the result, skip the step if it does not apply
+fn run(conn: &mut SqliteConnection, kind: Kind, doc: &mut Doc) -> Result<()> {
+    if !kind.apply(doc)? {
+        tracing::info!("Skip {:?} for {}", kind, doc.title);
+        return Ok(());
+    }
+    tracing::info!("{:?} for {}", kind, doc.title);
+    kind.store(conn, doc)?;
+    Ok(())
+}
+
+// run the pipeline on all unpublished items that are not transformed yet:
+// embed the original, mark a duplicate and skip it, translate and summarize the rest
 pub fn transform(conn: &mut SqliteConnection) -> Result<()> {
+    let threshold = deduplicator::threshold()?;
+    let mut canonicals = deduplicator::recent(conn)?;
+
     for mut doc in restore(conn, Stage::Fetched)? {
-        for kind in PIPELINE {
-            if !kind.apply(&mut doc)? {
-                tracing::info!("Skip {:?} for {}", kind, doc.title);
+        run(conn, Kind::Embedding, &mut doc)?;
+        let vector = deduplicator::decode(doc.embedding.as_deref().unwrap_or_default());
+
+        match deduplicator::dedupe(&mut canonicals, doc.id, vector, threshold) {
+            Verdict::Duplicate(m) => {
+                tracing::info!("Item {} ({}) is a duplicate of {} (similarity {:.3})", doc.id, doc.title, m.item_id, m.similarity);
+                diesel::update(items::table.find(doc.id))
+                    .set((items::duplicate_of.eq(m.item_id), items::transformed_at.eq(diesel::dsl::now)))
+                    .execute(conn)?;
                 continue;
             }
-            tracing::info!("{:?} for {}", kind, doc.title);
-            kind.store(conn, &doc)?;
+            Verdict::Canonical(Some(m)) => tracing::info!(
+                "Item {} ({}) is canonical, best match {} (similarity {:.3})",
+                doc.id, doc.title, m.item_id, m.similarity
+            ),
+            Verdict::Canonical(None) => tracing::info!("Item {} ({}) is canonical, no match", doc.id, doc.title),
+        }
+
+        for kind in PIPELINE {
+            run(conn, kind, &mut doc)?;
         }
 
         diesel::update(items::table.find(doc.id))

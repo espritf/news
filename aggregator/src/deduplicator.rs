@@ -1,12 +1,38 @@
 use crate::schema::{embeddings, items};
-use chrono::NaiveDateTime;
+use anyhow::Result;
+use chrono::{Days, Utc};
 use diesel::prelude::*;
 
-// a published item with its embedding
-pub struct Published {
+// compare new items only with items that have a pub_date in this period
+const DUPLICATE_WINDOW_DAYS: u64 = 2;
+// minimum cosine similarity of two embeddings to treat the items as one story
+const DEFAULT_DUPLICATE_THRESHOLD: f32 = 0.85;
+
+// minimum cosine similarity, override with DUPLICATE_THRESHOLD
+pub fn threshold() -> Result<f32> {
+    match std::env::var("DUPLICATE_THRESHOLD") {
+        Ok(v) => Ok(v.parse()?),
+        Err(_) => Ok(DEFAULT_DUPLICATE_THRESHOLD),
+    }
+}
+
+// an item that is not a duplicate, with its embedding
+pub struct Canonical {
     pub item_id: i32,
-    pub published_id: i32,
     pub vector: Vec<f32>,
+}
+
+// the most similar canonical item
+pub struct Match {
+    pub item_id: i32,
+    pub similarity: f32,
+}
+
+pub enum Verdict {
+    // the item is a duplicate of the match
+    Duplicate(Match),
+    // the item is canonical, with its best match below the threshold (if any)
+    Canonical(Option<Match>),
 }
 
 // f32 values from little-endian bytes, the reverse of the encoding in `embedder::apply`
@@ -27,37 +53,49 @@ pub fn cosine(a: &[f32], b: &[f32]) -> f32 {
     dot / norms
 }
 
-// published items with an embedding and a pub_date from `since`
-pub fn recent(conn: &mut SqliteConnection, since: NaiveDateTime) -> QueryResult<Vec<Published>> {
-    let rows: Vec<(i32, Option<i32>, Vec<u8>)> = items::table
+// transformed canonical items (published or not) with an embedding
+// and a pub_date in the last DUPLICATE_WINDOW_DAYS
+pub fn recent(conn: &mut SqliteConnection) -> QueryResult<Vec<Canonical>> {
+    let since = Utc::now().naive_utc() - Days::new(DUPLICATE_WINDOW_DAYS);
+    let rows: Vec<(i32, Vec<u8>)> = items::table
         .inner_join(embeddings::table)
-        .filter(items::published_id.is_not_null())
+        .filter(items::duplicate_of.is_null())
+        .filter(items::transformed_at.is_not_null())
         .filter(items::pub_date.ge(since))
-        .select((items::id, items::published_id, embeddings::vector))
+        .select((items::id, embeddings::vector))
         .load(conn)?;
     Ok(rows
         .into_iter()
-        .filter_map(|(item_id, published_id, vector)| {
-            Some(Published { item_id, published_id: published_id?, vector: decode(&vector) })
-        })
+        .map(|(item_id, vector)| Canonical { item_id, vector: decode(&vector) })
         .collect())
 }
 
-// the most similar published item with a similarity of at least `threshold`
-pub fn find<'a>(published: &'a [Published], vector: &[f32], threshold: f32) -> Option<(&'a Published, f32)> {
-    published
+// the most similar canonical item
+pub fn best(canonicals: &[Canonical], vector: &[f32]) -> Option<Match> {
+    canonicals
         .iter()
-        .map(|p| (p, cosine(&p.vector, vector)))
-        .filter(|(_, similarity)| *similarity >= threshold)
-        .max_by(|(_, a), (_, b)| a.total_cmp(b))
+        .map(|c| Match { item_id: c.item_id, similarity: cosine(&c.vector, vector) })
+        .max_by(|a, b| a.similarity.total_cmp(&b.similarity))
+}
+
+// compare an item with the canonical items; if it is not a duplicate,
+// add it to them so later items can be duplicates of it
+pub fn dedupe(canonicals: &mut Vec<Canonical>, item_id: i32, vector: Vec<f32>, threshold: f32) -> Verdict {
+    match best(canonicals, &vector) {
+        Some(m) if m.similarity >= threshold => Verdict::Duplicate(m),
+        best => {
+            canonicals.push(Canonical { item_id, vector });
+            Verdict::Canonical(best)
+        }
+    }
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
 
-    fn published(item_id: i32, vector: Vec<f32>) -> Published {
-        Published { item_id, published_id: item_id * 10, vector }
+    fn canonical(item_id: i32, vector: Vec<f32>) -> Canonical {
+        Canonical { item_id, vector }
     }
 
     #[test]
@@ -75,21 +113,44 @@ mod tests {
     }
 
     #[test]
-    fn find_best_match_above_threshold() {
+    fn best_is_the_most_similar() {
         let items = vec![
-            published(1, vec![1.0, 0.0]),
-            published(2, vec![0.9, 0.1]),
-            published(3, vec![0.0, 1.0]),
+            canonical(1, vec![1.0, 0.0]),
+            canonical(2, vec![0.9, 0.1]),
+            canonical(3, vec![0.0, 1.0]),
         ];
-        // item 1 also passes the threshold, item 2 is the closest
-        let (found, _) = find(&items, &[0.9, 0.1], 0.9).unwrap();
-        assert_eq!(found.item_id, 2);
+        assert_eq!(best(&items, &[0.9, 0.1]).unwrap().item_id, 2);
+        assert!(best(&[], &[1.0, 0.0]).is_none());
     }
 
     #[test]
-    fn find_nothing_below_threshold() {
-        let items = vec![published(1, vec![1.0, 0.0])];
-        assert!(find(&items, &[0.0, 1.0], 0.9).is_none());
-        assert!(find(&[], &[1.0, 0.0], 0.9).is_none());
+    fn dedupe_above_threshold_is_duplicate() {
+        let mut items = vec![canonical(1, vec![1.0, 0.0]), canonical(2, vec![0.9, 0.1])];
+        match dedupe(&mut items, 3, vec![0.9, 0.1], 0.9) {
+            Verdict::Duplicate(m) => assert_eq!(m.item_id, 2),
+            Verdict::Canonical(_) => panic!("expected a duplicate"),
+        }
+        // a duplicate is not a candidate for later items
+        assert_eq!(items.len(), 2);
+    }
+
+    #[test]
+    fn dedupe_below_threshold_is_canonical_with_best_match() {
+        let mut items = vec![canonical(1, vec![1.0, 0.0])];
+        match dedupe(&mut items, 2, vec![0.0, 1.0], 0.9) {
+            Verdict::Canonical(Some(m)) => assert_eq!(m.item_id, 1),
+            _ => panic!("expected a canonical item with a best match"),
+        }
+        assert_eq!(items.len(), 2);
+    }
+
+    #[test]
+    fn dedupe_finds_items_of_the_same_run() {
+        let mut items = vec![];
+        assert!(matches!(dedupe(&mut items, 1, vec![1.0, 0.0], 0.9), Verdict::Canonical(None)));
+        match dedupe(&mut items, 2, vec![1.0, 0.01], 0.9) {
+            Verdict::Duplicate(m) => assert_eq!(m.item_id, 1),
+            Verdict::Canonical(_) => panic!("expected a duplicate of the first item"),
+        }
     }
 }

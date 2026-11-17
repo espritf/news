@@ -19,7 +19,9 @@ aggregator/
 │   ├── 2026-10-29-180000-0000_split_transformations/  # One table for each step: translations, summaries (no title)
 │   ├── 2026-10-29-200000-0000_add_lang_to_translations/  # Stores the target language of each translation
 │   ├── 2026-11-09-120000-0000_create_embeddings/  # Embedding vector of each item (f32 LE blob)
-│   └── 2026-11-13-120000-0000_add_duplicate_of_to_items/  # Marks a duplicate with the id of the item it duplicates
+│   ├── 2026-11-13-120000-0000_add_duplicate_of_to_items/  # Marks a duplicate with the id of the item it duplicates
+│   ├── 2026-11-17-120000-0000_mark_sent_duplicates/  # Gives each sent duplicate the published_id of its original
+│   └── 2026-11-17-120100-0000_delete_embeddings/  # Deletes old vectors (translated text, no prompt prefix)
 └── src/
     ├── main.rs           # CLI entrypoint (clap): `fetch`, `transform`, `publish` and `narrate` subcommands, loads sources.toml
     ├── schema.rs          # Diesel-generated schema (channels, items tables) — do not hand-edit
@@ -27,10 +29,10 @@ aggregator/
     ├── transformer_client.rs # Calls the transformer service: /translate, /summarize, /embed
     ├── translator.rs      # Translates text to English with the transformer service
     ├── summarizer.rs      # Summarizes text with the transformer service (only content longer than 200 words, override with SUMMARY_MIN_WORDS)
-    ├── embedder.rs        # Embeds title + content (summary) with the transformer service
-    ├── transformer.rs     # `transform` subcommand: runs a pipeline of conditional steps (translate, summarize, embed), stores each applied step in its own table (`translations`, `summaries`, `embeddings`)
-    ├── deduplicator.rs    # Finds the published item with the most similar embedding (cosine similarity >= DUPLICATE_THRESHOLD)
-    ├── publisher.rs       # Publishes transformed items (summary, else translation, else the original), POSTs to NEWS_API_ENDPOINT; a duplicate is not published: its link is added to the sources of the published item (POST NEWS_API_ENDPOINT/<id>/sources) and items.duplicate_of is set
+    ├── embedder.rs        # Embeds the original title and content (kind=similarity, title and content in one text) with the transformer service, skips an item that has an embedding
+    ├── transformer.rs     # `transform` subcommand: embeds each item, deduplicates it, then translates and summarizes canonical items; stores each applied step in its own table (`translations`, `summaries`, `embeddings`); a duplicate gets duplicate_of and transformed_at only
+    ├── deduplicator.rs    # Compares an embedding with canonical items of the last DUPLICATE_WINDOW_DAYS (published or not, and items of the same run); a duplicate has cosine similarity >= DUPLICATE_THRESHOLD
+    ├── publisher.rs       # Publishes transformed items (summary, else translation, else the original), POSTs to NEWS_API_ENDPOINT; a duplicate is not published: when its original is published, its link is added to the sources of that news (POST NEWS_API_ENDPOINT/<id>/sources) and the duplicate gets the published_id of its original
     ├── narrator.rs        # `narrate` subcommand: loads today's published news from sqlite, speaks each item with `read-md` into var/audio/<date>/, joins the parts with pauses (ffmpeg), PUTs the MP3 to NEWS_AUDIO_ENDPOINT/<date>
     └── collector/
         ├── mod.rs         # Orchestrates fetch-per-source + upsert channels/items into sqlite

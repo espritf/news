@@ -8,6 +8,12 @@ struct Text<'a> {
     text: &'a str,
 }
 
+#[derive(Serialize)]
+struct Embed<'a> {
+    text: &'a str,
+    kind: &'a str,
+}
+
 #[derive(Deserialize)]
 struct TextResponse {
     text: String,
@@ -20,27 +26,27 @@ struct VectorResponse {
 
 // translate text to English with the transformer service
 pub fn translate(text: &str) -> Result<String> {
-    Ok(post::<TextResponse>("translate", text)?.text)
+    Ok(post::<TextResponse>("translate", &Text { text })?.text)
 }
 
 // summarize English text with the transformer service
 pub fn summarize(text: &str) -> Result<String> {
-    Ok(post::<TextResponse>("summarize", text)?.text)
+    Ok(post::<TextResponse>("summarize", &Text { text })?.text)
 }
 
-// embed text with the transformer service
+// embed text for comparison with other texts (kind=similarity) with the transformer service
 pub fn embed(text: &str) -> Result<Vec<f32>> {
-    Ok(post::<VectorResponse>("embed", text)?.vector)
+    Ok(post::<VectorResponse>("embed", &Embed { text, kind: "similarity" })?.vector)
 }
 
-#[tracing::instrument(skip(text), fields(text_len = text.len()))]
-fn post<T: DeserializeOwned>(path: &str, text: &str) -> Result<T> {
+#[tracing::instrument(skip(body))]
+fn post<T: DeserializeOwned>(path: &str, body: &impl Serialize) -> Result<T> {
     let client = reqwest::blocking::Client::builder()
         .timeout(Some(Duration::new(1200, 0)))
         .build()?;
     let host = std::env::var("TRANSFORMER_ENDPOINT").unwrap_or_else(|_| "http://localhost:3001".to_owned());
 
-    let res = client.post(format!("{}/{}", host, path)).json(&Text { text }).send()?;
+    let res = client.post(format!("{}/{}", host, path)).json(body).send()?;
 
     if !res.status().is_success() {
         let status = res.status();
