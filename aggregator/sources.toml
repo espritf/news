@@ -10,7 +10,7 @@ type = "rss"
 name = "Newsmaker"
 language = "ro"
 url = "https://newsmaker.md/ro/feed/"
-title_remove = ["(VIDEO)"]
+title_remove = ["(VIDEO)", "(ФОТО)"]
 
 [[sources]]
 type = "rss"
