@@ -10,22 +10,36 @@ use axum::{Json, Router};
 use metrics_exporter_prometheus::PrometheusBuilder;
 use ollama::{EmbedKind, Ollama};
 use serde::{Deserialize, Serialize};
-use serde_json::json;
 use span_metrics::SpanMetrics;
 use std::env;
 use std::sync::Arc;
 use tower_http::trace::TraceLayer;
 use tracing_subscriber::filter::Targets;
 use tracing_subscriber::prelude::*;
+use utoipa::{OpenApi, ToSchema};
+use utoipa_swagger_ui::SwaggerUi;
 
-#[derive(Serialize, Deserialize)]
+#[derive(OpenApi)]
+#[openapi(
+    paths(translate, summarize, embed),
+    components(schemas(Text, EmbedInput, EmbedKind, Vector, ErrorBody)),
+    tags((name = "transform", description = "News text transformations with local Ollama models")),
+)]
+struct ApiDoc;
+
+#[derive(Serialize, Deserialize, ToSchema)]
 struct Text {
     text: String,
 }
 
-#[derive(Serialize)]
+#[derive(Serialize, ToSchema)]
 struct Vector {
     vector: Vec<f32>,
+}
+
+#[derive(Serialize, ToSchema)]
+struct ErrorBody {
+    error: String,
 }
 
 struct AppError(anyhow::Error);
@@ -34,7 +48,7 @@ struct AppError(anyhow::Error);
 impl IntoResponse for AppError {
     fn into_response(self) -> Response {
         tracing::error!("Error occurred: {}", self.0);
-        let body = Json(json!({ "error": self.0.to_string() }));
+        let body = Json(ErrorBody { error: self.0.to_string() });
         (StatusCode::BAD_GATEWAY, body).into_response()
     }
 }
@@ -77,6 +91,7 @@ async fn main() -> Result<()> {
         .route("/summarize", post(summarize))
         .route("/embed", post(embed))
         .route("/metrics", get(move || async move { metrics.render() }))
+        .merge(SwaggerUi::new("/swagger-ui").url("/api-docs/openapi.json", ApiDoc::openapi()))
         .layer(TraceLayer::new_for_http())
         // after the trace layer, so readiness probes are not logged
         .route("/readyz", get(|| async { "ok" }))
@@ -90,26 +105,66 @@ async fn main() -> Result<()> {
     Ok(())
 }
 
-// translate text to English
+/// Translate text
+///
+/// Translates the text to English.
+#[utoipa::path(
+    post,
+    path = "/translate",
+    tag = "transform",
+    request_body = Text,
+    responses(
+        (status = 200, description = "Translated text", body = Text),
+        (status = 502, description = "Model call failed", body = ErrorBody),
+    ),
+)]
 async fn translate(State(ollama): State<Arc<Ollama>>, Json(input): Json<Text>) -> Result<Json<Text>, AppError> {
     let text = ollama.translate(&input.text).await?;
     Ok(Json(Text { text }))
 }
 
-// summarize English text
+/// Summarize text
+///
+/// Summarizes English text.
+#[utoipa::path(
+    post,
+    path = "/summarize",
+    tag = "transform",
+    request_body = Text,
+    responses(
+        (status = 200, description = "Summary", body = Text),
+        (status = 502, description = "Model call failed", body = ErrorBody),
+    ),
+)]
 async fn summarize(State(ollama): State<Arc<Ollama>>, Json(input): Json<Text>) -> Result<Json<Text>, AppError> {
     let text = ollama.summarize(&input.text).await?;
     Ok(Json(Text { text }))
 }
 
-#[derive(Deserialize)]
+#[derive(Deserialize, ToSchema)]
 struct EmbedInput {
     text: String,
     kind: EmbedKind,
+    /// Used only when `kind` is `document`. If empty or missing, `none` is used.
     title: Option<String>,
 }
 
-// embed text with the prompt prefix of its kind
+/// Embed text
+///
+/// Adds the embeddinggemma prompt prefix of the kind to the text, then embeds it:
+/// `document`: `title: {title or none} | text: {text}`,
+/// `query`: `task: search result | query: {text}`,
+/// `similarity`: `task: sentence similarity | query: {text}`.
+#[utoipa::path(
+    post,
+    path = "/embed",
+    tag = "transform",
+    request_body = EmbedInput,
+    responses(
+        (status = 200, description = "Embedding vector", body = Vector),
+        (status = 502, description = "Model call failed", body = ErrorBody),
+    ),
+)]
 async fn embed(State(ollama): State<Arc<Ollama>>, Json(input): Json<EmbedInput>) -> Result<Json<Vector>, AppError> {
     let vector = ollama.embed(input.kind, input.title.as_deref(), &input.text).await?;
     Ok(Json(Vector { vector }))

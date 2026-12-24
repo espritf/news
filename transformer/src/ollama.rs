@@ -2,6 +2,7 @@ use anyhow::Result;
 use serde::de::DeserializeOwned;
 use serde::{Deserialize, Serialize};
 use std::time::Duration;
+use utoipa::ToSchema;
 
 #[derive(Serialize)]
 struct GenerateRequest<'a> {
@@ -30,7 +31,7 @@ struct EmbedResponse {
 
 // the use of an embedding: a document to store, a query to search with,
 // or a text to compare with other texts of the same kind (symmetric)
-#[derive(Deserialize, Clone, Copy)]
+#[derive(Deserialize, Clone, Copy, ToSchema)]
 #[serde(rename_all = "lowercase")]
 pub enum EmbedKind {
     Document,
