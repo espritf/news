@@ -1,89 +1,73 @@
 # news
 
-A small pipeline that collects news from RSS/HTML sources, translates and publishes them
-through an API, and serves them to a web client with semantic search powered by
-sentence-embedding vectors (pgvector).
+A pipeline that collects news from RSS/HTML sources, deduplicates, translates and summarizes
+them, publishes them through an API, and serves them to a web client with a daily audio
+narration.
 
 ```
-aggregator  ──fetch──▶  sources.toml (RSS/HTML)  ──▶  SQLite (var/aggregator.db)
-    │
-    ├──transform──▶  transformer (Ollama): translate, summarize, embed
-    └──publish──▶  POST /news (server)
+aggregator  ──fetch──────▶  sources.toml (RSS/HTML)  ──▶  SQLite (var/aggregator.db)
+    ├──transform──▶  transformer (Ollama): embed, deduplicate, translate, summarize
+    ├──publish────▶  POST /news, or POST /news/:id/sources for a duplicate
+    └──narrate────▶  read-md + ffmpeg  ──▶  PUT /audio/:date
 
-server  ──▶  embeds title via Ollama ──▶  Postgres + pgvector ──▶  GET /news (+ search)
-
-client  ──▶  fetches /news, groups by day, text-to-speech playback, semantic search
+server  ──▶  SQLite (news.db) + var/audio  ──▶  GET /news, GET /audio
+client  ──▶  lists news by day, plays the audio of each day
 ```
 
 ### Components
 
-- **[aggregator](aggregator)** — Rust CLI that fetches news from configured RSS/HTML
-  sources into a local SQLite database, translates untranslated titles and content to
-  English with the transformer service, and publishes them to the server's API.
-- **[transformer](transformer)** — Stateless Axum service that translates, summarizes and
-  embeds text with local [Ollama](https://ollama.ai) models (`POST /translate`, `/summarize`, `/embed`).
-- **[server](server)** — Axum API server backed by Postgres + [pgvector](https://github.com/pgvector/pgvector).
-  Accepts published news (token-authenticated), generates title embeddings via a local
-  [Ollama](https://ollama.ai) model, and serves news listing with optional semantic search.
-- **[client](client)** — Svelte + Vite frontend that lists news grouped by day, supports
-  semantic search, and can read titles aloud via the browser's speech synthesis.
+- **[aggregator](aggregator)** — Rust CLI. `transform` embeds each item (kind `similarity`)
+  and compares it with the items of the last 2 days. If the cosine similarity is equal to or
+  more than `DUPLICATE_THRESHOLD`, the item is a duplicate: it is not translated or
+  summarized, and `publish` adds its link as a source of the original news item.
+- **[transformer](transformer)** — Stateless Axum service over local
+  [Ollama](https://ollama.ai) models. Prometheus metrics at `GET /metrics`.
+- **[server](server)** — Axum API server backed by SQLite.
+- **[client](client)** — Svelte + Vite frontend.
 
 ### Getting started
 
-The root `devenv.nix` gives one shell for all components (`devenv shell`). Without devenv, run each component directly with Cargo/Bun.
+`devenv shell` gives one shell for all components. `devenv up` starts the transformer,
+server, client and Prometheus (`http://localhost:9090`). It does not start Ollama: run it
+on `localhost:11434`.
 
 ```sh
-devenv up    # start ollama, transformer, server and client
-```
+cd transformer && make build   # create the Ollama models, pull embeddinggemma
+cd server && make create       # run diesel migrations
+cd aggregator && make create   # run diesel migrations
+cd client && bun install && bun run dev
 
-**aggregator**
-
-```sh
 cd aggregator
-# .env holds shared config (DATABASE_URL, NEWS_API_ENDPOINT, TRANSFORMER_ENDPOINT);
-# create a gitignored .env.local with secrets: NEWS_API_TOKEN
-make create             # run diesel migrations, creates var/aggregator.db
-cargo run -- fetch      # collect news from sources.toml
-cargo run -- transform  # translate, summarize and embed with the transformer service
-cargo run -- publish    # publish transformed items to the server
+cargo run -- fetch       # collect news from sources.toml
+cargo run -- transform   # embed, mark duplicates, translate, summarize
+cargo run -- publish     # publish items, add duplicates as sources
+cargo run -- narrate     # speak today's news, upload the MP3 (needs read-md, ffmpeg)
 ```
 
-**transformer**
+Each component reads its config from `.env`. Put secrets (`NEWS_API_TOKEN`) in a gitignored
+`.env.local`. Optional aggregator settings:
 
-```sh
-cd transformer
-# .env holds TRANSFORMER_ADDR, OLLAMA_ENDPOINT and the OLLAMA_*_MODEL names
-make build              # create the Ollama models (see Modelfile, Modelfile.summarizer)
-cargo run
-```
-
-**server**
-
-```sh
-cd server
-# .env holds shared config (DATABASE_URL, POSTGRES_*, SERVER_ADDR, EMBEDDING_MODEL);
-# create a gitignored .env.local to override NEWS_API_TOKEN locally
-make create             # run diesel migrations
-ollama pull <embedding model>   # the model configured as EMBEDDING_MODEL
-cargo run
-```
-
-**client**
-
-```sh
-cd client
-bun install
-cp .env .env.local   # set VITE_API_URL to the server's address
-bun run dev
-```
+- `DUPLICATE_THRESHOLD` — default `0.85`. `transform` logs the best match of each item, use
+  it to tune the threshold.
+- `SUMMARY_MIN_WORDS` — summarize content with more words than this (default `200`).
 
 ### API
 
-- `GET /news?limit=&search=` — list news, most recent first; `search` runs a semantic
-  (vector similarity) query against title embeddings instead of a plain listing.
-- `POST /news` — publish a news item (`title`, `pub_date`, `sources`), requires an `auth`
-  header matching `NEWS_API_TOKEN`. Used by the aggregator.
+Server (OpenAPI docs at `http://localhost:3000/swagger-ui`):
 
-Interactive OpenAPI docs are served by the server at `http://localhost:3000/swagger-ui` (raw spec at
-`http://localhost:3000/api-docs/openapi.json`)
+- `GET /news?limit=` — list news, most recent first (default limit `100`).
+- `POST /news` — publish a news item (`title`, `content`, `pub_date`, `sources`).
+- `POST /news/:id/sources` — add a source to a news item (`source`).
+- `GET /audio` — list the dates that have audio, newest first.
+- `GET|PUT /audio/:date` — download or upload the MP3 of a day (max 100 MB).
+- `GET /readyz` — readiness check.
 
+`POST` and `PUT` routes require an `auth` header that matches `NEWS_API_TOKEN`.
+
+Transformer (OpenAPI docs at `http://localhost:3001/swagger-ui`):
+
+- `POST /translate`, `POST /summarize` — `{"text": "..."}` → `{"text": "..."}`.
+- `POST /embed` — `{"text": "...", "kind": "document" | "query" | "similarity", "title": "..."}`
+  → `{"vector": [...]}`. The service adds the embeddinggemma prompt prefix for the kind.
+  `title` is optional and only `document` uses it. Use `document` with `query` for search,
+  and `similarity` to compare two texts.
