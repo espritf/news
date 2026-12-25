@@ -76,7 +76,7 @@ pub fn restore(conn: &mut SqliteConnection, stage: Stage) -> QueryResult<Vec<Doc
                 embeddings::vector.nullable(),
             ),
             (translations::title, translations::content, translations::lang).nullable(),
-            summaries::content.nullable(),
+            (summaries::title, summaries::content).nullable(),
         ))
         .into_boxed();
     let query = match stage {
@@ -98,7 +98,7 @@ pub fn restore(conn: &mut SqliteConnection, stage: Stage) -> QueryResult<Vec<Doc
                 .order(items::pub_date)
         }
     };
-    let rows: Vec<(Doc, Option<(String, String, String)>, Option<String>)> = query.load(conn)?;
+    let rows: Vec<(Doc, Option<(String, String, String)>, Option<(Option<String>, String)>)> = query.load(conn)?;
     Ok(rows
         .into_iter()
         .map(|(mut doc, translation, summary)| {
@@ -107,7 +107,11 @@ pub fn restore(conn: &mut SqliteConnection, stage: Stage) -> QueryResult<Vec<Doc
                 doc.content = content;
                 doc.lang = lang;
             }
-            if let Some(content) = summary {
+            if let Some((title, content)) = summary {
+                // older summaries have no title
+                if let Some(title) = title {
+                    doc.title = title;
+                }
                 doc.content = content;
             }
             doc

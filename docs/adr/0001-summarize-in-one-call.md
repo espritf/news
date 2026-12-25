@@ -31,24 +31,25 @@ facts, names, numbers and dates as the summaries from two calls.
 
 ## Decision
 
-The summarizer model accepts an article in any language and writes the summary in
-English (`transformer/Modelfile.summarizer`).
+The summarizer model accepts an article in any language (title on the first line,
+then a blank line, then the content). It writes a simpler English title and an
+English summary (`transformer/Modelfile.summarizer`).
 
-The translator translates the title. It translates the content only if the
+The translator translates the title and the content in one call only if the
 content is short (200 words or less, `SUMMARY_MIN_WORDS`). The summarizer does not
 change short content, so it must be in English after translation.
 
-The translator does not translate long content. The summarizer makes the English
-summary of the original content in one call.
+The translator does not translate an item with long content. The summarizer makes
+the English title and summary of the original in one call.
 
 ## Consequences
 
-- A long non-English article needs two short calls (title and summary) instead of
+- A long non-English article needs one call (title and summary) instead of
   two long calls. The 1200 seconds timeout is not a problem for the articles that
   we have now.
-- For long articles, `translations.content` contains the original content, not an
-  English translation. `transformer::restore` puts the summary on top of it, so the
-  publisher, the embedder and the narrator get English content.
+- A long article has no row in `translations`. `transformer::restore` puts the
+  summary title and content on top of the original, so the publisher and the
+  narrator get English text.
 - A full English translation of a long article is not available. If we need it
   later, we must add the translation again.
 - After you change `Modelfile.summarizer`, you must create the model again:

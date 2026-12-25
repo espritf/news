@@ -75,7 +75,7 @@ impl Ollama {
         self.generate(&self.translator, text).await
     }
 
-    // summarize text in any language in English
+    // make a simpler English title and an English summary of an article in any language (title on the first line)
     #[tracing::instrument(skip_all, fields(text_len = text.len()))]
     pub async fn summarize(&self, text: &str) -> Result<String> {
         self.generate(&self.summarizer, text).await

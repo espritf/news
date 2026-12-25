@@ -1,6 +1,6 @@
-use crate::transformer_client;
 use crate::schema::summaries;
 use crate::transformer::Doc;
+use crate::{transformer_client, translator};
 use anyhow::Result;
 use diesel::prelude::*;
 
@@ -19,18 +19,23 @@ pub fn applies(doc: &Doc) -> Result<bool> {
     Ok(doc.content.split_whitespace().count() > min_words()?)
 }
 
-// summarize doc content in English, return false if content is short;
-// the content can be in any language
+// replace the doc title with a simpler English one and the content with an English summary,
+// in one call; return false if content is short; the doc can be in any language
 pub fn apply(doc: &mut Doc) -> Result<bool> {
     if !applies(doc)? {
         return Ok(false);
     }
-    doc.content = transformer_client::summarize(&doc.content)?;
+    let reply = transformer_client::summarize(&translator::join(&doc.title, &doc.content))?;
+    (doc.title, doc.content) = translator::split(&reply)?;
     Ok(true)
 }
 
 pub fn store(conn: &mut SqliteConnection, doc: &Doc) -> QueryResult<usize> {
     diesel::insert_into(summaries::table)
-        .values((summaries::item_id.eq(doc.id), summaries::content.eq(&doc.content)))
+        .values((
+            summaries::item_id.eq(doc.id),
+            summaries::title.eq(&doc.title),
+            summaries::content.eq(&doc.content),
+        ))
         .execute(conn)
 }

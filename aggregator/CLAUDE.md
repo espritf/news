@@ -21,18 +21,19 @@ aggregator/
 │   ├── 2026-11-09-120000-0000_create_embeddings/  # Embedding vector of each item (f32 LE blob)
 │   ├── 2026-11-13-120000-0000_add_duplicate_of_to_items/  # Marks a duplicate with the id of the item it duplicates
 │   ├── 2026-11-17-120000-0000_mark_sent_duplicates/  # Gives each sent duplicate the published_id of its original
-│   └── 2026-11-17-120100-0000_delete_embeddings/  # Deletes old vectors (translated text, no prompt prefix)
+│   ├── 2026-11-17-120100-0000_delete_embeddings/  # Deletes old vectors (translated text, no prompt prefix)
+│   └── 2026-12-24-120000-0000_add_title_to_summaries/  # Simpler title made with the summary (null for older summaries)
 └── src/
     ├── main.rs           # CLI entrypoint (clap): `fetch`, `transform`, `publish` and `narrate` subcommands, loads sources.toml
     ├── schema.rs          # Diesel-generated schema (channels, items tables) — do not hand-edit
     ├── error.rs           # `IsRequired` helper trait: Option -> Result with a descriptive error
     ├── transformer_client.rs # Calls the transformer service: /translate, /summarize, /embed
-    ├── translator.rs      # Translates the title, and the content if it is short (long content goes to the summarizer as is), to English; title and content in one call (title on the first line, then a blank line, then the content)
-    ├── summarizer.rs      # Summarizes content in any language in English with the transformer service (only content longer than 200 words, override with SUMMARY_MIN_WORDS)
+    ├── translator.rs      # Translates the title and content to English in one call (title on the first line, then a blank line, then the content); skips an item that the summarizer summarizes
+    ├── summarizer.rs      # Makes a simpler English title and an English summary of an item in any language in one call (same line format as the translation; only content longer than 200 words, override with SUMMARY_MIN_WORDS)
     ├── embedder.rs        # Embeds the original title and content (kind=similarity, title and content in one text) with the transformer service, skips an item that has an embedding
     ├── transformer.rs     # `transform` subcommand: embeds each item, deduplicates it, then translates and summarizes canonical items; stores each applied step in its own table (`translations`, `summaries`, `embeddings`); a duplicate gets duplicate_of and transformed_at only
     ├── deduplicator.rs    # Compares an embedding with canonical items of the last DUPLICATE_WINDOW_DAYS (published or not, and items of the same run); a duplicate has cosine similarity >= DUPLICATE_THRESHOLD
-    ├── publisher.rs       # Publishes transformed items (summary, else translation, else the original), POSTs to NEWS_API_ENDPOINT; a duplicate is not published: when its original is published, its link is added to the sources of that news (POST NEWS_API_ENDPOINT/<id>/sources) and the duplicate gets the published_id of its original
+    ├── publisher.rs       # Publishes transformed items (summary title and summary; older items without a summary: translation, else the original), POSTs to NEWS_API_ENDPOINT; a duplicate is not published: when its original is published, its link is added to the sources of that news (POST NEWS_API_ENDPOINT/<id>/sources) and the duplicate gets the published_id of its original
     ├── narrator.rs        # `narrate` subcommand: loads today's published news from sqlite, speaks each item with `read-md` into var/audio/<date>/, joins the parts with pauses (ffmpeg), PUTs the MP3 to NEWS_AUDIO_ENDPOINT/<date>
     └── collector/
         ├── mod.rs         # Orchestrates fetch-per-source + upsert channels/items into sqlite

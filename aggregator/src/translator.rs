@@ -4,15 +4,15 @@ use crate::transformer::Doc;
 use anyhow::{anyhow, Result};
 use diesel::prelude::*;
 
-// translate doc title and short content in one call, return false if doc is in English;
-// long content stays in the original language, because the summarizer makes
-// an English summary of it in one call (see docs/adr/0001-summarize-in-one-call.md)
+// translate doc title and content in one call, return false if doc is in English
+// or if the summarizer applies: it makes an English title and summary of the
+// original in one call (see docs/adr/0001-summarize-in-one-call.md)
 pub fn apply(doc: &mut Doc) -> Result<bool> {
-    if doc.lang == "en" {
+    if doc.lang == "en" || summarizer::applies(doc)? {
         return Ok(false);
     }
-    let (title, content) = if summarizer::applies(doc)? || doc.content.trim().is_empty() {
-        (transformer_client::translate(&doc.title)?, doc.content.clone())
+    let (title, content) = if doc.content.trim().is_empty() {
+        (transformer_client::translate(&doc.title)?, String::new())
     } else {
         split(&transformer_client::translate(&join(&doc.title, &doc.content))?)?
     };
@@ -23,19 +23,19 @@ pub fn apply(doc: &mut Doc) -> Result<bool> {
 }
 
 // put the title on the first line and the content after a blank line
-fn join(title: &str, content: &str) -> String {
+pub fn join(title: &str, content: &str) -> String {
     format!("{}\n\n{}", title.replace('\n', " ").trim(), content.trim())
 }
 
-// get the title from the first line of the translation and the content from the rest
-fn split(text: &str) -> Result<(String, String)> {
+// get the title from the first line of the reply and the content from the rest
+pub fn split(text: &str) -> Result<(String, String)> {
     let (title, content) = text
         .trim()
         .split_once('\n')
-        .ok_or_else(|| anyhow!("Translation has no line break between title and content"))?;
+        .ok_or_else(|| anyhow!("Reply has no line break between title and content"))?;
     let (title, content) = (title.trim(), content.trim());
     if title.is_empty() || content.is_empty() {
-        return Err(anyhow!("Translation has an empty title or content"));
+        return Err(anyhow!("Reply has an empty title or content"));
     }
     Ok((title.to_owned(), content.to_owned()))
 }

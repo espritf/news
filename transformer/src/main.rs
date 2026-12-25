@@ -125,7 +125,7 @@ async fn translate(State(ollama): State<Arc<Ollama>>, Json(input): Json<Text>) -
 
 /// Summarize text
 ///
-/// Summarizes text in any language in English.
+/// Summarizes an article in any language (title on the first line, then a blank line, then the content). Returns a simpler English title on the first line, then a blank line, then the English summary.
 #[utoipa::path(
     post,
     path = "/summarize",

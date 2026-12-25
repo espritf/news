@@ -39,6 +39,7 @@ diesel::table! {
         item_id -> Integer,
         content -> Text,
         created_at -> Timestamp,
+        title -> Nullable<Text>,
     }
 }
 

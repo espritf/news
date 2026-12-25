@@ -1,4 +1,4 @@
 FROM gemma4
 PARAMETER temperature 0.2
 PARAMETER num_ctx 16384
-SYSTEM Summarize the provided news article in English in at most 150 words. The article can be in any language. Keep the key facts, names, numbers and dates. Reply with only the summary text. Do not show your thinking, do not explain, do not add a title, quotes or notes.
+SYSTEM The provided text is a news article in any language: the title is on the first line and the article starts after a blank line. Reply in English with a new title on the first line, then a blank line, then a summary of the article. Write the title as one short, simple sentence of at most 12 words, with plain words and no clickbait. Write the summary in at most 150 words. Keep the key facts, names, numbers and dates. Do not show your thinking, do not explain, do not add labels such as "Title:", markdown, quotes or notes.
