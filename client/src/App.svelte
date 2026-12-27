@@ -1,7 +1,8 @@
 <script>
     import Logo from "./Logo.svelte";
 
-    let base = import.meta.env.VITE_API_URL;
+    // The API runs on port 3000 of the host that served this page
+    let base = import.meta.env.VITE_API_URL || `${location.protocol}//${location.hostname}:3000/`;
 
     function groupByDay(items) {
         const days = {};

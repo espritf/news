@@ -68,7 +68,7 @@ in
     client = {
       exec = "cd ${root}/client && bun run dev";
       ready = {
-        http.get.port = 5173;
+        http.get.port = 80;
         period = 2;
       };
     };
