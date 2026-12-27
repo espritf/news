@@ -3,6 +3,8 @@ use crate::deduplicator::{self, Verdict};
 use crate::{embedder, summarizer, translator};
 use anyhow::{Context, Result};
 use chrono::{Days, NaiveDate, NaiveDateTime, NaiveTime};
+use diesel::backend::Backend;
+use diesel::deserialize::{self, FromStaticSqlRow};
 use diesel::prelude::*;
 
 #[derive(Debug, Clone, Copy)]
@@ -16,8 +18,7 @@ pub enum Kind {
 // order matters: each step receives the output of the previous one
 const PIPELINE: [Kind; 2] = [Kind::Translation, Kind::Summarization];
 
-// field order matches the select in `restore`
-#[derive(Queryable)]
+// an item with content; field order matches the select in `restore`
 pub struct Doc {
     pub id: i32,
     pub link: String,
@@ -27,6 +28,21 @@ pub struct Doc {
     pub lang: String,
     // f32 values as little-endian bytes
     pub embedding: Option<Vec<u8>>,
+}
+
+// a row with empty content is not a valid Doc: loading it fails
+impl<ST, DB: Backend> Queryable<ST, DB> for Doc
+where
+    (i32, String, NaiveDateTime, String, String, String, Option<Vec<u8>>): FromStaticSqlRow<ST, DB>,
+{
+    type Row = (i32, String, NaiveDateTime, String, String, String, Option<Vec<u8>>);
+
+    fn build((id, link, pub_date, title, content, lang, embedding): Self::Row) -> deserialize::Result<Self> {
+        if content.trim().is_empty() {
+            return Err(format!("Item {id} has no content ({link})").into());
+        }
+        Ok(Doc { id, link, pub_date, title, content, lang, embedding })
+    }
 }
 
 impl Kind {

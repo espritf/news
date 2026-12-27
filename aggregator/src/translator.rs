@@ -11,16 +11,10 @@ pub fn apply(doc: &mut Doc) -> Result<bool> {
     if doc.lang == "en" || summarizer::applies(doc)? {
         return Ok(false);
     }
-    let (title, content) = if doc.content.trim().is_empty() {
-        (transformer_client::translate(&doc.title)?, String::new())
-    } else {
-        let text = join(&doc.title, &doc.content);
-        transformer_client::translate(&text)
-            .and_then(|reply| split(&reply))
-            .with_context(|| format!("Sent to /translate:\n{text}"))?
-    };
-    doc.title = title;
-    doc.content = content;
+    let text = join(&doc.title, &doc.content);
+    (doc.title, doc.content) = transformer_client::translate(&text)
+        .and_then(|reply| split(&reply))
+        .with_context(|| format!("Sent to /translate:\n{text}"))?;
     doc.lang = "en".to_owned();
     Ok(true)
 }
