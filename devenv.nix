@@ -21,7 +21,7 @@ in
   ];
 
   # used by `ollama serve` below and by the ollama CLI in the shell
-  env.OLLAMA_HOST = "127.0.0.1:11433";
+  env.OLLAMA_HOST = "127.0.0.1:11434";
 
   languages.rust.enable = true;
 
@@ -35,7 +35,7 @@ in
       exec = "${pkgs.ollama}/bin/ollama serve";
       ready = {
         http.get = {
-          port = 11433;
+          port = 11434;
           path = "/";
         };
         initial_delay = 1;

@@ -66,7 +66,7 @@ async fn main() -> Result<()> {
     let var = |name: &str, default: &str| env::var(name).unwrap_or_else(|_| default.to_owned());
     let address = var("TRANSFORMER_ADDR", "127.0.0.1:3001");
     let state = Arc::new(Ollama::new(
-        var("OLLAMA_ENDPOINT", "http://localhost:11433"),
+        var("OLLAMA_ENDPOINT", "http://localhost:11434"),
         var("OLLAMA_TRANSLATOR_MODEL", "translator"),
         var("OLLAMA_SUMMARIZER_MODEL", "summarizer"),
         var("OLLAMA_EMBEDDER_MODEL", "embeddinggemma"),
