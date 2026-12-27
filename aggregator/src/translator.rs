@@ -1,7 +1,7 @@
 use crate::schema::translations;
 use crate::{summarizer, transformer_client};
 use crate::transformer::Doc;
-use anyhow::{anyhow, Result};
+use anyhow::{anyhow, Context, Result};
 use diesel::prelude::*;
 
 // translate doc title and content in one call, return false if doc is in English
@@ -14,7 +14,10 @@ pub fn apply(doc: &mut Doc) -> Result<bool> {
     let (title, content) = if doc.content.trim().is_empty() {
         (transformer_client::translate(&doc.title)?, String::new())
     } else {
-        split(&transformer_client::translate(&join(&doc.title, &doc.content))?)?
+        let text = join(&doc.title, &doc.content);
+        transformer_client::translate(&text)
+            .and_then(|reply| split(&reply))
+            .with_context(|| format!("Sent to /translate:\n{text}"))?
     };
     doc.title = title;
     doc.content = content;
@@ -32,10 +35,10 @@ pub fn split(text: &str) -> Result<(String, String)> {
     let (title, content) = text
         .trim()
         .split_once('\n')
-        .ok_or_else(|| anyhow!("Reply has no line break between title and content"))?;
+        .ok_or_else(|| anyhow!("Reply has no line break between title and content:\n{}", text.trim()))?;
     let (title, content) = (title.trim(), content.trim());
     if title.is_empty() || content.is_empty() {
-        return Err(anyhow!("Reply has an empty title or content"));
+        return Err(anyhow!("Reply has an empty title or content:\ntitle: {title}\ncontent: {content}"));
     }
     Ok((title.to_owned(), content.to_owned()))
 }

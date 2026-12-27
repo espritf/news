@@ -1,7 +1,7 @@
 use crate::schema::summaries;
 use crate::transformer::Doc;
 use crate::{transformer_client, translator};
-use anyhow::Result;
+use anyhow::{Context, Result};
 use diesel::prelude::*;
 
 // content longer than this is summarized, override with SUMMARY_MIN_WORDS
@@ -25,8 +25,10 @@ pub fn apply(doc: &mut Doc) -> Result<bool> {
     if !applies(doc)? {
         return Ok(false);
     }
-    let reply = transformer_client::summarize(&translator::join(&doc.title, &doc.content))?;
-    (doc.title, doc.content) = translator::split(&reply)?;
+    let text = translator::join(&doc.title, &doc.content);
+    (doc.title, doc.content) = transformer_client::summarize(&text)
+        .and_then(|reply| translator::split(&reply))
+        .with_context(|| format!("Sent to /summarize:\n{text}"))?;
     Ok(true)
 }
 

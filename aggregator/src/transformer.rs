@@ -1,7 +1,7 @@
 use crate::schema::{channels, embeddings, items, summaries, translations};
 use crate::deduplicator::{self, Verdict};
 use crate::{embedder, summarizer, translator};
-use anyhow::Result;
+use anyhow::{Context, Result};
 use chrono::{Days, NaiveDate, NaiveDateTime, NaiveTime};
 use diesel::prelude::*;
 
@@ -121,7 +121,10 @@ pub fn restore(conn: &mut SqliteConnection, stage: Stage) -> QueryResult<Vec<Doc
 
 // apply a step to doc and store the result, skip the step if it does not apply
 fn run(conn: &mut SqliteConnection, kind: Kind, doc: &mut Doc) -> Result<()> {
-    if !kind.apply(doc)? {
+    let applied = kind
+        .apply(doc)
+        .with_context(|| format!("{:?} failed for item {} ({})", kind, doc.id, doc.title))?;
+    if !applied {
         tracing::info!("Skip {:?} for {}", kind, doc.title);
         return Ok(());
     }
