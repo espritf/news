@@ -35,6 +35,7 @@ create table translations
 create table summaries
 (
     item_id    integer primary key not null,
+    title      text not null,
     content    text not null,
     created_at timestamp not null default current_timestamp,
     foreign key (item_id) references items (id) on delete cascade

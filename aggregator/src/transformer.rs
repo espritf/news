@@ -18,7 +18,7 @@ pub enum Kind {
 // order matters: each step receives the output of the previous one
 const PIPELINE: [Kind; 2] = [Kind::Translation, Kind::Summarization];
 
-// an item with content; field order matches the select in `restore`
+// an item with title and content; field order matches the select in `restore`
 pub struct Doc {
     pub id: i32,
     pub link: String,
@@ -30,7 +30,7 @@ pub struct Doc {
     pub embedding: Option<Vec<u8>>,
 }
 
-// a row with empty content is not a valid Doc: loading it fails
+// a row with empty title or content is not a valid Doc: loading it fails
 impl<ST, DB: Backend> Queryable<ST, DB> for Doc
 where
     (i32, String, NaiveDateTime, String, String, String, Option<Vec<u8>>): FromStaticSqlRow<ST, DB>,
@@ -38,6 +38,9 @@ where
     type Row = (i32, String, NaiveDateTime, String, String, String, Option<Vec<u8>>);
 
     fn build((id, link, pub_date, title, content, lang, embedding): Self::Row) -> deserialize::Result<Self> {
+        if title.trim().is_empty() {
+            return Err(format!("Item {id} has no title ({link})").into());
+        }
         if content.trim().is_empty() {
             return Err(format!("Item {id} has no content ({link})").into());
         }
@@ -114,7 +117,7 @@ pub fn restore(conn: &mut SqliteConnection, stage: Stage) -> QueryResult<Vec<Doc
                 .order(items::pub_date)
         }
     };
-    let rows: Vec<(Doc, Option<(String, String, String)>, Option<(Option<String>, String)>)> = query.load(conn)?;
+    let rows: Vec<(Doc, Option<(String, String, String)>, Option<(String, String)>)> = query.load(conn)?;
     Ok(rows
         .into_iter()
         .map(|(mut doc, translation, summary)| {
@@ -124,10 +127,7 @@ pub fn restore(conn: &mut SqliteConnection, stage: Stage) -> QueryResult<Vec<Doc
                 doc.lang = lang;
             }
             if let Some((title, content)) = summary {
-                // older summaries have no title
-                if let Some(title) = title {
-                    doc.title = title;
-                }
+                doc.title = title;
                 doc.content = content;
             }
             doc

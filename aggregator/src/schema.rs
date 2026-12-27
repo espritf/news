@@ -37,9 +37,9 @@ diesel::table! {
 diesel::table! {
     summaries (item_id) {
         item_id -> Integer,
+        title -> Text,
         content -> Text,
         created_at -> Timestamp,
-        title -> Nullable<Text>,
     }
 }
 
