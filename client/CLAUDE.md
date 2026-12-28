@@ -9,7 +9,7 @@ client/
 ├── package.json           # Deps (svelte, vite, pico css, fontawesome) and dev/build/preview scripts
 ├── package-lock.json       # npm lockfile
 ├── bun.lockb                # Bun lockfile
-├── vite.config.js          # Vite + svelte plugin config; dev server bound to 0.0.0.0
+├── vite.config.js          # Vite + svelte plugin config; dev server bound to 0.0.0.0:80
 ├── svelte.config.js        # Enables vitePreprocess (SCSS/TS in .svelte files)
 ├── jsconfig.json           # JS type-checking config (checkJs) for editor/LSP support
 ├── index.html              # Vite entry HTML, mounts #app and loads src/main.js

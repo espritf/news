@@ -14,9 +14,15 @@ fn min_words() -> Result<usize> {
     }
 }
 
-// summarize doc content, return false if content is short
+// true if the content is long enough to summarize
+pub fn applies(doc: &Doc) -> Result<bool> {
+    Ok(doc.content.split_whitespace().count() > min_words()?)
+}
+
+// summarize doc content in English, return false if content is short;
+// the content can be in any language
 pub fn apply(doc: &mut Doc) -> Result<bool> {
-    if doc.content.split_whitespace().count() <= min_words()? {
+    if !applies(doc)? {
         return Ok(false);
     }
     doc.content = transformer_client::summarize(&doc.content)?;

@@ -27,8 +27,8 @@ aggregator/
     ├── schema.rs          # Diesel-generated schema (channels, items tables) — do not hand-edit
     ├── error.rs           # `IsRequired` helper trait: Option -> Result with a descriptive error
     ├── transformer_client.rs # Calls the transformer service: /translate, /summarize, /embed
-    ├── translator.rs      # Translates text to English with the transformer service
-    ├── summarizer.rs      # Summarizes text with the transformer service (only content longer than 200 words, override with SUMMARY_MIN_WORDS)
+    ├── translator.rs      # Translates the title, and the content if it is short (long content goes to the summarizer as is), to English
+    ├── summarizer.rs      # Summarizes content in any language in English with the transformer service (only content longer than 200 words, override with SUMMARY_MIN_WORDS)
     ├── embedder.rs        # Embeds the original title and content (kind=similarity, title and content in one text) with the transformer service, skips an item that has an embedding
     ├── transformer.rs     # `transform` subcommand: embeds each item, deduplicates it, then translates and summarizes canonical items; stores each applied step in its own table (`translations`, `summaries`, `embeddings`); a duplicate gets duplicate_of and transformed_at only
     ├── deduplicator.rs    # Compares an embedding with canonical items of the last DUPLICATE_WINDOW_DAYS (published or not, and items of the same run); a duplicate has cosine similarity >= DUPLICATE_THRESHOLD

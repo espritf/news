@@ -29,7 +29,7 @@ pub fn translate(text: &str) -> Result<String> {
     Ok(post::<TextResponse>("translate", &Text { text })?.text)
 }
 
-// summarize English text with the transformer service
+// summarize text in any language in English with the transformer service
 pub fn summarize(text: &str) -> Result<String> {
     Ok(post::<TextResponse>("summarize", &Text { text })?.text)
 }

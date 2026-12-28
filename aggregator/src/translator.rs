@@ -1,16 +1,20 @@
-use crate::transformer_client;
 use crate::schema::translations;
+use crate::{summarizer, transformer_client};
 use crate::transformer::Doc;
 use anyhow::Result;
 use diesel::prelude::*;
 
-// translate doc title and content, return false if doc is in English
+// translate doc title and short content, return false if doc is in English;
+// long content stays in the original language, because the summarizer makes
+// an English summary of it in one call (see docs/adr/0001-summarize-in-one-call.md)
 pub fn apply(doc: &mut Doc) -> Result<bool> {
     if doc.lang == "en" {
         return Ok(false);
     }
     let title = transformer_client::translate(&doc.title)?;
-    doc.content = transformer_client::translate(&doc.content)?;
+    if !summarizer::applies(doc)? {
+        doc.content = transformer_client::translate(&doc.content)?;
+    }
     doc.title = title;
     doc.lang = "en".to_owned();
     Ok(true)

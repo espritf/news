@@ -4,6 +4,9 @@ use serde::{Deserialize, Serialize};
 use std::time::Duration;
 use utoipa::ToSchema;
 
+#[cfg(test)]
+mod bench;
+
 #[derive(Serialize)]
 struct GenerateRequest<'a> {
     model: &'a str,
@@ -72,7 +75,7 @@ impl Ollama {
         self.generate(&self.translator, text).await
     }
 
-    // summarize English text
+    // summarize text in any language in English
     #[tracing::instrument(skip_all, fields(text_len = text.len()))]
     pub async fn summarize(&self, text: &str) -> Result<String> {
         self.generate(&self.summarizer, text).await
