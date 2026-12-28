@@ -1,6 +1,6 @@
 // Compares two ways to get an English summary of a foreign article:
 // - two calls: translate the full article, then summarize the translation
-// - one call: summarize the article in English with the digester model
+// - one call: summarize the article in English with the summarizer model
 // Needs a running Ollama with the models from `make bench`. Run with `make bench`.
 
 use super::Ollama;
@@ -29,7 +29,7 @@ async fn bench() {
     let ollama = ollama();
 
     // load each model once, so load time is not measured
-    for model in ["translator", "summarizer", "digester"] {
+    for model in ["translator", "summarizer"] {
         timed(&ollama, model, "Bună ziua").await;
     }
 
@@ -37,7 +37,7 @@ async fn bench() {
     for (name, text) in FIXTURES {
         let (translation, translate) = timed(&ollama, "translator", text).await;
         let (summary, summarize) = timed(&ollama, "summarizer", &translation).await;
-        let (digest, digest_time) = timed(&ollama, "digester", text).await;
+        let (digest, digest_time) = timed(&ollama, "summarizer", text).await;
 
         println!("\n=== {name}: two calls ===\n{summary}\n\n=== {name}: one call ===\n{digest}");
         rows.push((name, text.chars().count(), translate, summarize, digest_time));

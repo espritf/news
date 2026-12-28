@@ -96,7 +96,7 @@ async fn translate(State(ollama): State<Arc<Ollama>>, Json(input): Json<Text>) -
     Ok(Json(Text { text }))
 }
 
-// summarize English text
+// summarize text in any language in English
 async fn summarize(State(ollama): State<Arc<Ollama>>, Json(input): Json<Text>) -> Result<Json<Text>, AppError> {
     let text = ollama.summarize(&input.text).await?;
     Ok(Json(Text { text }))
