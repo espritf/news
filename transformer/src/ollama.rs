@@ -3,6 +3,9 @@ use serde::de::DeserializeOwned;
 use serde::{Deserialize, Serialize};
 use std::time::Duration;
 
+#[cfg(test)]
+mod bench;
+
 #[derive(Serialize)]
 struct GenerateRequest<'a> {
     model: &'a str,

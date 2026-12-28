@@ -18,12 +18,16 @@ All `POST` endpoints accept `{"text": "..."}`. On a model failure they return `5
 ```
 transformer/
 ├── Cargo.toml            # Crate manifest (axum, tokio, async reqwest)
-├── Makefile              # Creates the Ollama models (create-translator, create-summarizer, create-embedder, build)
+├── Makefile              # Creates the Ollama models (create-*, build) and runs the benchmark (bench)
 ├── Modelfile             # Ollama model definition for the translator (gemma-based, EN-only output)
 ├── Modelfile.summarizer  # Ollama model definition for the summarizer (gemma4, max 150 words)
+├── Modelfile.digester    # Ollama model definition that summarizes an article in any language in English (benchmark only)
 ├── .env                  # Local environment vars (TRANSFORMER_ADDR, OLLAMA_ENDPOINT, OLLAMA_*_MODEL)
 └── src/
     ├── main.rs           # Server entrypoint: loads env, routes and handlers for /translate, /summarize, /embed, /metrics
     ├── ollama.rs         # Async Ollama client: translate, summarize and embed with the configured models
+    ├── ollama/
+    │   ├── bench.rs      # Ignored test: time of translate + summarize against one digester call
+    │   └── fixtures/     # Sample non-English articles from the aggregator database
     └── span_metrics.rs   # Tracing layer that records span durations as Prometheus histograms
 ```
